@@ -80,8 +80,11 @@ def rounded(x, tick, digits):
 
 
 class Detector:
-    def __init__(self, tick, digits, cost, max_cost_r=MAX_COST_R):
+    def __init__(self, tick, digits, cost, max_cost_r=MAX_COST_R, fibs=FIBS, stop_fib=100.0, target_fib=0.0,
+                 box="luxalgo"):
         self.tick, self.digits, self.cost, self.max_cost_r = tick, digits, cost, max_cost_r
+        self.fibs, self.stop_fib, self.target_fib = fibs, stop_fib, target_fib
+        self.box = box                          # "luxalgo", or for boxes larger than the overlap: "overlap", "skip"
         self.engine = LuxBprEngine(BprParams(mode="Historical", length=5, vis_boxes=2))
         self.setups, self.events, self.placed, self.cancelled = [], [], [], []
         self.next_id, self.fvg = 1, {1: -1, -1: -1}
@@ -140,9 +143,17 @@ class Detector:
         self.decide(n, c, entry_ok, busy, budget)
 
     def add(self, n, z):
-        B, T = (z.box.bottom, z.box.top) if z.pos > 0 else (-z.box.top, -z.box.bottom)
+        bottom, top = z.box.bottom, z.box.top
+        if self.box != "luxalgo":
+            # with one FVG inside the other, LuxAlgo's box also covers a part that belongs to one FVG only
+            up, dn = self.engine.fvg_up[0].box, self.engine.fvg_dn[0].box
+            overlap = max(up.bottom, dn.bottom), min(up.top, dn.top)
+            if self.box == "skip" and overlap != (bottom, top):
+                return
+            bottom, top = overlap
+        B, T = (bottom, top) if z.pos > 0 else (-top, -bottom)
         for kind in ("continuation", "reversal"):
-            s = Setup(self.next_id, kind, z.pos, B, T, n, dir=z.pos, orders=[None] * 3)
+            s = Setup(self.next_id, kind, z.pos, B, T, n, dir=z.pos, orders=[None] * len(self.fibs))
             self.next_id += 1
             if T <= B or not z.active:
                 self.done(s, n, "BAD_GEOMETRY" if T <= B else "BROKEN_AT_CREATION")
@@ -279,7 +290,7 @@ class Detector:
         if s.phase == "ORDERED":
             if new_extreme:
                 self.cancel(s, n, "NEW_EXTREME")
-                s.orders, s.X, s.x_bar, s.moved, s.phase = [None] * 3, d * h, n, n, "LEG"
+                s.orders, s.X, s.x_bar, s.moved, s.phase = [None] * len(self.fibs), d * h, n, n, "LEG"
                 if not late and entry_ok:
                     self.mark_ready(s)
                 return None
@@ -315,15 +326,16 @@ class Detector:
         if leg <= 0:
             self.done(s, n, "BAD_GEOMETRY")
             return False
-        stop = s.X - d * leg - d * STOP_TICKS * self.tick
+        stop = s.X - d * (self.stop_fib / 100) * leg - d * STOP_TICKS * self.tick
+        target = s.X - d * (self.target_fib / 100) * leg
         why = {}
-        for k, f in enumerate(FIBS):
+        for k, f in enumerate(self.fibs):
             p = s.X - d * (f / 100) * leg
             why[k] = p, ("MISSED" if d * (c - p) <= 0 else
                          "COST" if self.max_cost_r and self.cost / abs(p - stop) > self.max_cost_r else None)
         if all(w for _, w in why.values()) and n in (s.confirm, s.x_bar):
             return False                                        # decided again on a later bar
-        s.stop, s.tgt = rounded(stop, self.tick, self.digits), rounded(s.X, self.tick, self.digits)
+        s.stop, s.tgt = rounded(stop, self.tick, self.digits), rounded(target, self.tick, self.digits)
         for k, (p, w) in why.items():
             if w:
                 self.log(n, s, "SKIP", k + 1, w)
@@ -358,15 +370,16 @@ def fx_day(ts):
     return (datetime.fromtimestamp(ts, timezone.utc).astimezone(NY) + timedelta(hours=7)).date()
 
 
-def backtest(t, o, h, l, c, tick, digits, cost, clock=True, trade_from=0, daily=True, max_cost_r=MAX_COST_R):  # noqa: E741
+def backtest(t, o, h, l, c, tick, digits, cost, clock=True, trade_from=0, daily=True, max_cost_r=MAX_COST_R, **levels):  # noqa: E741
     """(trades, detector). clock = the session, 16:44 and 120 minute rules; they need bars much shorter than 120 minutes.
 
     trade_from (timestamp): earlier fills are left out of the result. Stop first when one bar holds stop and target; the
-    target counts only after the fill bar. net_r is per entry, after cost; one entry risks RISK_PCT / 3 of equity.
+    target counts only after the fill bar. net_r is per entry, after cost; one entry risks an equal part of RISK_PCT of equity.
+    levels: fibs, stop_fib, target_fib and box of the Detector; the defaults are the written v11 rules.
     """
-    det = Detector(tick, digits, cost, max_cost_r)
+    det = Detector(tick, digits, cost, max_cost_r, **levels)
     pending, open_, trades = {}, {}, []
-    lost, share, today = 0.0, RISK_PCT / 3, None
+    lost, share, today = 0.0, RISK_PCT / len(det.fibs), None
 
     def close(key, n, price, result):
         nonlocal lost
@@ -380,7 +393,7 @@ def backtest(t, o, h, l, c, tick, digits, cost, clock=True, trade_from=0, daily=
 
     def budget(s):
         planned = sum(x is not s for x in (q[0] for q in (*pending.values(), *open_.values())))
-        return not daily or max(lost, 0) + (planned + 3) * share <= DAY_LOSS_PCT + 1e-9
+        return not daily or max(lost, 0) + (planned + len(det.fibs)) * share <= DAY_LOSS_PCT + 1e-9
 
     for n in range(len(t)):
         if daily and fx_day(t[n]) != today:

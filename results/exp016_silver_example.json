@@ -1,0 +1,265 @@
+{
+ "experiment": "EXP016",
+ "label": "HYPOTHESIS, nine variants; none is an edge claim",
+ "timeframe": "4h",
+ "owner_trades": 262,
+ "bprs": {
+  "n": 1412,
+  "without_two_overlapping_fvgs": 0,
+  "drawn_larger_than_the_overlap": 596
+ },
+ "variants": [
+  {
+   "box": "luxalgo",
+   "levels": "v11",
+   "owner_found": 52,
+   "entries": 1434,
+   "total_r_per_setup": -72.3,
+   "all": {
+    "n": 1434,
+    "win": 0.372,
+    "mean_r": -0.151,
+    "total_r": -216.9,
+    "t": -4.8
+   },
+   "2020-2023": {
+    "n": 1059,
+    "win": 0.364,
+    "mean_r": -0.17,
+    "total_r": -180.3,
+    "t": -4.66
+   },
+   "2024-2025H1": {
+    "n": 375,
+    "win": 0.395,
+    "mean_r": -0.098,
+    "total_r": -36.6,
+    "t": -1.57
+   }
+  },
+  {
+   "box": "luxalgo",
+   "levels": "v11 + 79 %",
+   "owner_found": 60,
+   "entries": 1773,
+   "total_r_per_setup": -83.7,
+   "all": {
+    "n": 1773,
+    "win": 0.331,
+    "mean_r": -0.189,
+    "total_r": -334.6,
+    "t": -6.11
+   },
+   "2020-2023": {
+    "n": 1312,
+    "win": 0.324,
+    "mean_r": -0.203,
+    "total_r": -266.3,
+    "t": -5.66
+   },
+   "2024-2025H1": {
+    "n": 461,
+    "win": 0.349,
+    "mean_r": -0.148,
+    "total_r": -68.3,
+    "t": -2.44
+   }
+  },
+  {
+   "box": "luxalgo",
+   "levels": "silver example",
+   "owner_found": 27,
+   "entries": 482,
+   "total_r_per_setup": -131.9,
+   "all": {
+    "n": 482,
+    "win": 0.176,
+    "mean_r": -0.274,
+    "total_r": -131.9,
+    "t": -3.58
+   },
+   "2020-2023": {
+    "n": 351,
+    "win": 0.179,
+    "mean_r": -0.26,
+    "total_r": -91.4,
+    "t": -2.89
+   },
+   "2024-2025H1": {
+    "n": 131,
+    "win": 0.168,
+    "mean_r": -0.309,
+    "total_r": -40.5,
+    "t": -2.14
+   }
+  },
+  {
+   "box": "overlap",
+   "levels": "v11",
+   "owner_found": 48,
+   "entries": 1158,
+   "total_r_per_setup": -68.2,
+   "all": {
+    "n": 1158,
+    "win": 0.361,
+    "mean_r": -0.177,
+    "total_r": -204.6,
+    "t": -5.08
+   },
+   "2020-2023": {
+    "n": 853,
+    "win": 0.351,
+    "mean_r": -0.203,
+    "total_r": -173.0,
+    "t": -5.05
+   },
+   "2024-2025H1": {
+    "n": 305,
+    "win": 0.39,
+    "mean_r": -0.103,
+    "total_r": -31.5,
+    "t": -1.49
+   }
+  },
+  {
+   "box": "overlap",
+   "levels": "v11 + 79 %",
+   "owner_found": 53,
+   "entries": 1432,
+   "total_r_per_setup": -78.0,
+   "all": {
+    "n": 1432,
+    "win": 0.32,
+    "mean_r": -0.218,
+    "total_r": -312.1,
+    "t": -6.42
+   },
+   "2020-2023": {
+    "n": 1057,
+    "win": 0.311,
+    "mean_r": -0.239,
+    "total_r": -252.3,
+    "t": -6.07
+   },
+   "2024-2025H1": {
+    "n": 375,
+    "win": 0.344,
+    "mean_r": -0.16,
+    "total_r": -59.8,
+    "t": -2.37
+   }
+  },
+  {
+   "box": "overlap",
+   "levels": "silver example",
+   "owner_found": 18,
+   "entries": 388,
+   "total_r_per_setup": -112.2,
+   "all": {
+    "n": 388,
+    "win": 0.173,
+    "mean_r": -0.289,
+    "total_r": -112.2,
+    "t": -3.42
+   },
+   "2020-2023": {
+    "n": 284,
+    "win": 0.18,
+    "mean_r": -0.259,
+    "total_r": -73.6,
+    "t": -2.58
+   },
+   "2024-2025H1": {
+    "n": 104,
+    "win": 0.154,
+    "mean_r": -0.371,
+    "total_r": -38.6,
+    "t": -2.37
+   }
+  },
+  {
+   "box": "skip",
+   "levels": "v11",
+   "owner_found": 30,
+   "entries": 716,
+   "total_r_per_setup": -64.0,
+   "all": {
+    "n": 716,
+    "win": 0.325,
+    "mean_r": -0.268,
+    "total_r": -192.0,
+    "t": -6.29
+   },
+   "2020-2023": {
+    "n": 545,
+    "win": 0.319,
+    "mean_r": -0.283,
+    "total_r": -154.3,
+    "t": -5.83
+   },
+   "2024-2025H1": {
+    "n": 171,
+    "win": 0.345,
+    "mean_r": -0.221,
+    "total_r": -37.7,
+    "t": -2.48
+   }
+  },
+  {
+   "box": "skip",
+   "levels": "v11 + 79 %",
+   "owner_found": 33,
+   "entries": 888,
+   "total_r_per_setup": -69.5,
+   "all": {
+    "n": 888,
+    "win": 0.286,
+    "mean_r": -0.313,
+    "total_r": -278.0,
+    "t": -7.62
+   },
+   "2020-2023": {
+    "n": 676,
+    "win": 0.281,
+    "mean_r": -0.325,
+    "total_r": -219.8,
+    "t": -6.94
+   },
+   "2024-2025H1": {
+    "n": 212,
+    "win": 0.302,
+    "mean_r": -0.275,
+    "total_r": -58.2,
+    "t": -3.21
+   }
+  },
+  {
+   "box": "skip",
+   "levels": "silver example",
+   "owner_found": 12,
+   "entries": 233,
+   "total_r_per_setup": -85.3,
+   "all": {
+    "n": 233,
+    "win": 0.155,
+    "mean_r": -0.366,
+    "total_r": -85.3,
+    "t": -3.5
+   },
+   "2020-2023": {
+    "n": 176,
+    "win": 0.153,
+    "mean_r": -0.37,
+    "total_r": -65.2,
+    "t": -3.08
+   },
+   "2024-2025H1": {
+    "n": 57,
+    "win": 0.158,
+    "mean_r": -0.353,
+    "total_r": -20.1,
+    "t": -1.65
+   }
+  }
+ ]
+}

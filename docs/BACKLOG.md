@@ -205,3 +205,5 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
   reason for each entry and each skipped setup. About 30 trades; then compare with the 91 % of the older replay trades.
 - [?] U-28 Owner: v11 finds 52 of their 262 trades. Decide which wins where the trades break the written rules: retests of a
   box that the body rule had ruled out (44 trades), and stops tighter than 100 % (reward:risk above 2.45 in 254 trades).
+- [?] U-29 Owner: how the entry at about 80 %, the stop at about 107 % and the target at about -19 % of the silver example are
+  chosen (EXP016: as fixed levels they lose).

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "experiments"), str(ROOT / "tests")]
 import bk_scenarios as bk  # noqa: E402
 import exp011_bpr_replica_usdjpy_4h as e11  # noqa: E402
-from qe.strategies.bpr_v11 import backtest, entry_window, next_flat  # noqa: E402
+from qe.strategies.bpr_v11 import Detector, backtest, entry_window, next_flat  # noqa: E402
 
 V11 = bk.v11_sequences()
 ALL = {f"{f.__name__}:{k}": v for f in (bk.scenarios, bk.v5_sequences, bk.v6_sequences, bk.v7_sequences, bk.v8_sequences,
@@ -77,6 +77,39 @@ def test_records_equal_the_mql5_detector(tmp_path):
         assert go(bars)[1].events == ref, name
         orders += sum(r[2] == "PLACE_LIMIT" for r in ref)
     assert orders > 300
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="g++ not installed")
+def test_other_fibonacci_levels_equal_the_mql5_detector(tmp_path):
+    exe, bars = e11.build(tmp_path), walk(2500, 7)
+    (tmp_path / "b.txt").write_text("".join(" ".join(map(repr, map(float, b))) + "\n" for b in bars))
+    out = subprocess.run([str(exe), str(tmp_path / "b.txt"), *("setup_type=2 anticipate=1 t1_wait=0 rev_fvg=0 rev_rej_c=2 rev_body_box=1 "
+                          "use_session=0 sp=0 max_cost_r=0 max_setups=5 same_bar_sl=1 hold_bars=1000000 tick_size=0.01 digits=2 fib1=79 "
+                          "fib2=0 fib3=0 stop_fib=107 target_fib=-19").split()], capture_output=True, text=True, check=True).stdout
+    ref = [tuple(json.loads(x)[k] for k in ("n", "id", "ev", "dir", "k", "reason", "P", "SL", "TP"))
+           for x in out.splitlines() if x[0] == "{"]
+    assert sum(r[2] == "PLACE_LIMIT" for r in ref) > 10
+    assert go(bars, fibs=(79.0,), stop_fib=107.0, target_fib=-19.0)[1].events == ref
+
+
+def test_every_box_comes_from_two_overlapping_gaps():
+    """box="overlap" keeps only the part both FVGs share; box="skip" drops the boxes LuxAlgo draws larger than that."""
+    seen = {"luxalgo": {}, "overlap": {}, "skip": {}}
+    for mode, out in seen.items():
+        class Spy(Detector):
+            def add(self, n, z):
+                k = len(self.setups)
+                super().add(n, z)
+                u, d = self.engine.fvg_up[0].box, self.engine.fvg_dn[0].box
+                assert max(u.bottom, d.bottom) < min(u.top, d.top)
+                for s in self.setups[k:]:
+                    out[n, s.zd, s.kind] = (tuple(sorted((s.zd * s.B, s.zd * s.T))), (max(u.bottom, d.bottom), min(u.top, d.top)))
+        det = Spy(.01, 2, 0, box=mode)
+        for n, b in enumerate(walk(2500, 11)):
+            det.bar(n, *b)
+    larger = {k for k, (box, both) in seen["luxalgo"].items() if box != both}
+    assert larger and all(box == both for box, both in seen["overlap"].values())
+    assert set(seen["skip"]) == set(seen["luxalgo"]) - larger
 
 
 def test_decisions_do_not_depend_on_later_bars():
