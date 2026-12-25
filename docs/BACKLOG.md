@@ -199,4 +199,5 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
 - [x] U-25 Owner's 63 replay trades read and replayed (EXP012, `pine/badr_replay.pine`): 54 of 54 equal on TradingView
   and in Python; 9 after 2025-07-01 are locked and not evaluated.
 - [?] U-26 Owner: explain the entries the written rules miss (list: `results/exp012_owner_trades.csv`), so that they can be
-  written as rules. No tested rule set reproduces the list.
+  written as rules. No tested rule set reproduces the list. EXP013 explains 36 of 54 by two Fibonacci patterns.
+- [ ] R-17 H-17 leg rule: test unchanged on data not used to design it (other pairs, 4H, before 2025-07-01).

@@ -1,0 +1,349 @@
+{
+ "experiment": "EXP013",
+ "label": "HYPOTHESIS H-17; designed on the owner's trades, not a clean out-of-sample test",
+ "symbol": "OANDA:USDJPY",
+ "timeframe": "4h",
+ "last_bar_utc": "2025-06-30T21:00:00+00:00",
+ "replay_check": "BPR lists read in TradingView replay equal the Python engine at 54 of 54 stops",
+ "owner_patterns": {
+  "shallow": 20,
+  "deep": 16,
+  "other": 18
+ },
+ "owner_trades": {
+  "B1": {
+   "pattern": "deep",
+   "entry_fib": 81,
+   "stop_fib": 99
+  },
+  "B2": {
+   "pattern": "shallow",
+   "entry_fib": 48,
+   "stop_fib": 67
+  },
+  "S3": {
+   "pattern": "deep",
+   "entry_fib": 62,
+   "stop_fib": 102
+  },
+  "B4": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "S5": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B6": {
+   "pattern": "shallow",
+   "entry_fib": 54,
+   "stop_fib": 66
+  },
+  "S7": {
+   "pattern": "shallow",
+   "entry_fib": 53,
+   "stop_fib": 62
+  },
+  "B8": {
+   "pattern": "shallow",
+   "entry_fib": 57,
+   "stop_fib": 64
+  },
+  "B9": {
+   "pattern": "shallow",
+   "entry_fib": 58,
+   "stop_fib": 65
+  },
+  "S10": {
+   "pattern": "deep",
+   "entry_fib": 70,
+   "stop_fib": 101
+  },
+  "B11": {
+   "pattern": "deep",
+   "entry_fib": 80,
+   "stop_fib": 101
+  },
+  "B12": {
+   "pattern": "shallow",
+   "entry_fib": 53,
+   "stop_fib": 63
+  },
+  "B13": {
+   "pattern": "shallow",
+   "entry_fib": 50,
+   "stop_fib": 69
+  },
+  "S14": {
+   "pattern": "deep",
+   "entry_fib": 82,
+   "stop_fib": 102
+  },
+  "S15": {
+   "pattern": "shallow",
+   "entry_fib": 49,
+   "stop_fib": 64
+  },
+  "S16": {
+   "pattern": "shallow",
+   "entry_fib": 58,
+   "stop_fib": 69
+  },
+  "S17": {
+   "pattern": "deep",
+   "entry_fib": 62,
+   "stop_fib": 100
+  },
+  "B18": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B19": {
+   "pattern": "shallow",
+   "entry_fib": 50,
+   "stop_fib": 65
+  },
+  "B20": {
+   "pattern": "shallow",
+   "entry_fib": 48,
+   "stop_fib": 61
+  },
+  "S21": {
+   "pattern": "shallow",
+   "entry_fib": 55,
+   "stop_fib": 64
+  },
+  "B22": {
+   "pattern": "shallow",
+   "entry_fib": 54,
+   "stop_fib": 61
+  },
+  "B23": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B24": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B25": {
+   "pattern": "deep",
+   "entry_fib": 87,
+   "stop_fib": 100
+  },
+  "S26": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "S27": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "S28": {
+   "pattern": "shallow",
+   "entry_fib": 52,
+   "stop_fib": 64
+  },
+  "B29": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B30": {
+   "pattern": "deep",
+   "entry_fib": 64,
+   "stop_fib": 100
+  },
+  "S31": {
+   "pattern": "shallow",
+   "entry_fib": 50,
+   "stop_fib": 62
+  },
+  "S32": {
+   "pattern": "deep",
+   "entry_fib": 71,
+   "stop_fib": 97
+  },
+  "B33": {
+   "pattern": "deep",
+   "entry_fib": 82,
+   "stop_fib": 103
+  },
+  "B34": {
+   "pattern": "deep",
+   "entry_fib": 69,
+   "stop_fib": 95
+  },
+  "B35": {
+   "pattern": "shallow",
+   "entry_fib": 47,
+   "stop_fib": 63
+  },
+  "B36": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "S37": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "S38": {
+   "pattern": "deep",
+   "entry_fib": 85,
+   "stop_fib": 98
+  },
+  "S39": {
+   "pattern": "deep",
+   "entry_fib": 84,
+   "stop_fib": 98
+  },
+  "B40": {
+   "pattern": "shallow",
+   "entry_fib": 61,
+   "stop_fib": 66
+  },
+  "B41": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B42": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B43": {
+   "pattern": "shallow",
+   "entry_fib": 52,
+   "stop_fib": 61
+  },
+  "B44": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "S45": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B46": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B47": {
+   "pattern": "shallow",
+   "entry_fib": 60,
+   "stop_fib": 65
+  },
+  "S48": {
+   "pattern": "deep",
+   "entry_fib": 83,
+   "stop_fib": 99
+  },
+  "S49": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B50": {
+   "pattern": "shallow",
+   "entry_fib": 53,
+   "stop_fib": 67
+  },
+  "B51": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  },
+  "B52": {
+   "pattern": "deep",
+   "entry_fib": 84,
+   "stop_fib": 99
+  },
+  "S53": {
+   "pattern": "deep",
+   "entry_fib": 86,
+   "stop_fib": 102
+  },
+  "B54": {
+   "pattern": "other",
+   "entry_fib": null,
+   "stop_fib": null
+  }
+ },
+ "owner_entries_in_unfiltered_candidates": 45,
+ "unfiltered_candidates": 7081,
+ "grid": 162,
+ "chosen": {
+  "max_bpr_dist": 0.5,
+  "min_broken": 1,
+  "min_leg_atr": 4.5,
+  "min_pullback": 1,
+  "patterns": [
+   "shallow"
+  ]
+ },
+ "chosen_is_default": true,
+ "result": {
+  "2020-2023": {
+   "signals": 144,
+   "owner_hits": 11,
+   "owner": 39,
+   "net": {
+    "n": 144,
+    "win": 0.278,
+    "mean_r": 0.311,
+    "total_r": 44.8,
+    "t": 1.57
+   }
+  },
+  "2024-2025H1": {
+   "signals": 60,
+   "owner_hits": 4,
+   "owner": 15,
+   "net": {
+    "n": 60,
+    "win": 0.317,
+    "mean_r": 0.379,
+    "total_r": 22.7,
+    "t": 1.35
+   }
+  }
+ },
+ "owner_found": [
+  "B1",
+  "B2",
+  "S3",
+  "B6",
+  "S10",
+  "B11",
+  "B13",
+  "S14",
+  "B19",
+  "B20",
+  "B23",
+  "B44",
+  "B46",
+  "B47",
+  "B50"
+ ],
+ "deflated_sharpe": {
+  "2020-2023": 0.349,
+  "2024-2025H1": 0.548
+ },
+ "grid_positive": {
+  "2020-2023": 146,
+  "2024-2025H1": 128
+ }
+}
