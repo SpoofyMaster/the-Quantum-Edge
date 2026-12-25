@@ -200,4 +200,6 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
   and in Python; 9 after 2025-07-01 are locked and not evaluated.
 - [?] U-26 Owner: explain the entries the written rules miss (list: `results/exp012_owner_trades.csv`), so that they can be
   written as rules. No tested rule set reproduces the list. EXP013 explains 36 of 54 by two Fibonacci patterns.
-- [ ] R-17 H-17 leg rule: test unchanged on data not used to design it (other pairs, 4H, before 2025-07-01).
+- [x] R-17 H-17 leg rule: test unchanged on data not used to design it (other pairs, 4H, before 2025-07-01). REJECTED, EXP014.
+- [?] U-27 Owner: blind replay on EURCAD (no trades there yet): decide before the next candle, never step back, note the
+  reason for each entry and each skipped setup. About 30 trades; then compare with the 91 % of the older replay trades.

@@ -42,9 +42,9 @@ def test_replay_mode_takes_the_recorded_trades(tmp_path):
     f = tmp_path / "b.csv"
     with open(f, "w", newline="") as fh:
         csv.writer(fh).writerows(rows)
-    got = bpr_agent.main(["replay", "--bars", str(f), "--out", str(tmp_path / "o.csv")])
-    assert [g[0] for g in got] == [r["order"] for r in src] and len(got) == 54
-    assert [g[9] for g in got] == [r["order"] for r in src]
+    got = bpr_agent.main(["replay", "--pair", "USDJPY", "--bars", str(f), "--out", str(tmp_path / "o.csv")])
+    assert [g[1] for g in got] == [r["order"] for r in src] and len(got) == 54
+    assert [g[10] for g in got] == [r["order"] for r in src]
 
 
 def test_saved_result():

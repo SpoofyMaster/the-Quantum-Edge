@@ -1,0 +1,212 @@
+{
+ "experiment": "EXP014",
+ "label": "H-17 REJECTED as a general rule; owner trades are hand-made replay trades",
+ "timeframe": "4h",
+ "replay_check": "BPR lists equal at 94 of 94 replay stops with enough bars (102 stops, 17 per pair)",
+ "owner": {
+  "GBPAUD": {
+   "trades": 35,
+   "tp": 31,
+   "patterns": {
+    "shallow": 10,
+    "deep": 7,
+    "other": 18
+   }
+  },
+  "NZDUSD": {
+   "trades": 50,
+   "tp": 46,
+   "patterns": {
+    "shallow": 16,
+    "deep": 10,
+    "other": 24
+   }
+  },
+  "GBPJPY": {
+   "trades": 36,
+   "tp": 32,
+   "patterns": {
+    "shallow": 13,
+    "deep": 6,
+    "other": 17
+   }
+  },
+  "AUDUSD": {
+   "trades": 30,
+   "tp": 28,
+   "patterns": {
+    "shallow": 8,
+    "deep": 6,
+    "other": 16
+   }
+  },
+  "USDCHF": {
+   "trades": 35,
+   "tp": 33,
+   "patterns": {
+    "shallow": 6,
+    "deep": 7,
+    "other": 22
+   }
+  },
+  "USDCAD": {
+   "trades": 22,
+   "tp": 20,
+   "patterns": {
+    "shallow": 3,
+    "deep": 6,
+    "other": 13
+   }
+  },
+  "USDJPY": {
+   "trades": 54,
+   "tp": 47,
+   "patterns": {
+    "shallow": 20,
+    "deep": 16,
+    "other": 18
+   }
+  }
+ },
+ "h17": {
+  "GBPAUD": {
+   "n": 223,
+   "win": 0.206,
+   "mean_r": -0.115,
+   "total_r": -25.7,
+   "t": -0.88
+  },
+  "NZDUSD": {
+   "n": 234,
+   "win": 0.175,
+   "mean_r": -0.169,
+   "total_r": -39.6,
+   "t": -1.26
+  },
+  "GBPJPY": {
+   "n": 226,
+   "win": 0.221,
+   "mean_r": 0.015,
+   "total_r": 3.4,
+   "t": 0.11
+  },
+  "AUDUSD": {
+   "n": 257,
+   "win": 0.241,
+   "mean_r": 0.078,
+   "total_r": 20.1,
+   "t": 0.6
+  },
+  "USDCHF": {
+   "n": 172,
+   "win": 0.233,
+   "mean_r": 0.21,
+   "total_r": 36.2,
+   "t": 1.13
+  },
+  "USDCAD": {
+   "n": 216,
+   "win": 0.218,
+   "mean_r": -0.008,
+   "total_r": -1.8,
+   "t": -0.06
+  },
+  "six pairs": {
+   "n": 1328,
+   "win": 0.215,
+   "mean_r": -0.006,
+   "total_r": -7.3,
+   "t": -0.09
+  }
+ },
+ "selector_leave_one_pair_out": [
+  {
+   "model": "logistic",
+   "top_share": 0.01,
+   "signals": 170,
+   "owner_found": 3,
+   "random_found": 2.8,
+   "net": {
+    "n": 170,
+    "win": 0.129,
+    "mean_r": -0.234,
+    "total_r": -39.8,
+    "t": -1.39
+   }
+  },
+  {
+   "model": "logistic",
+   "top_share": 0.03,
+   "signals": 376,
+   "owner_found": 10,
+   "random_found": 5.2,
+   "net": {
+    "n": 375,
+    "win": 0.176,
+    "mean_r": -0.021,
+    "total_r": -7.8,
+    "t": -0.17
+   }
+  },
+  {
+   "model": "logistic",
+   "top_share": 0.1,
+   "signals": 917,
+   "owner_found": 24,
+   "random_found": 13.5,
+   "net": {
+    "n": 914,
+    "win": 0.205,
+    "mean_r": 0.055,
+    "total_r": 50.6,
+    "t": 0.72
+   }
+  },
+  {
+   "model": "boosted trees",
+   "top_share": 0.01,
+   "signals": 171,
+   "owner_found": 6,
+   "random_found": 2.4,
+   "net": {
+    "n": 170,
+    "win": 0.206,
+    "mean_r": -0.192,
+    "total_r": -32.6,
+    "t": -1.42
+   }
+  },
+  {
+   "model": "boosted trees",
+   "top_share": 0.03,
+   "signals": 442,
+   "owner_found": 13,
+   "random_found": 6.0,
+   "net": {
+    "n": 441,
+    "win": 0.24,
+    "mean_r": -0.071,
+    "total_r": -31.5,
+    "t": -0.81
+   }
+  },
+  {
+   "model": "boosted trees",
+   "top_share": 0.1,
+   "signals": 1052,
+   "owner_found": 30,
+   "random_found": 17.3,
+   "net": {
+    "n": 1052,
+    "win": 0.26,
+    "mean_r": -0.005,
+    "total_r": -4.8,
+    "t": -0.08
+   }
+  }
+ ],
+ "win_rate_same_candidates": {
+  "near_owner_trades": 0.717,
+  "all_others": 0.235
+ }
+}
