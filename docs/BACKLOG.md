@@ -196,5 +196,7 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
   send the `[BFEA]` lines and the `BFEA9_*` CSV files.
 - [x] R-7 EXP011 (2026-12-25, journal day16): Pine replica of the v11 reversal rules on OANDA:USDJPY 4H, compiled on
   TradingView; 109 / 109 entries identical to the detector.
-- [?] U-25 User: give the replay trades (screenshots or a Mac session with computer use); none is confirmed yet. Confirm
-  the Fibonacci levels, stop and target used on 4H.
+- [x] U-25 Owner's 63 replay trades read and replayed (EXP012, `pine/badr_replay.pine`): 54 of 54 equal on TradingView
+  and in Python; 9 after 2025-07-01 are locked and not evaluated.
+- [?] U-26 Owner: explain the entries the written rules miss (list: `results/exp012_owner_trades.csv`), so that they can be
+  written as rules. No tested rule set reproduces the list.

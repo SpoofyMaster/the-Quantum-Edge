@@ -1,0 +1,116 @@
+// Badr Replay - replays the owner's own simulated trades (read from their OANDA:USDJPY 4H chart on 2026-12-25).
+// Same entries on every run: the trades are a fixed list, NOT signals found by rules. The result therefore describes
+// past hand-made choices and says nothing about future performance. Research / simulation only: no alerts, no broker.
+//@version=6
+strategy("Badr Replay (63 trades, USDJPY 4H)", "Badr Replay", overlay = true, pyramiding = 10, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = false, max_labels_count = 500, max_boxes_count = 500)
+
+float iRisk   = input.float(0.20, "Risk per trade, % equity", minval = 0.01, maxval = 0.20)
+bool  iLocked = input.bool(false, "Also replay the 9 trades after 1 July 2025 (locked final-test period)")
+int   iWait   = input.int(60, "Bars an entry order may wait", minval = 1)
+
+type Trade
+    int   t      // bar after whose close the entry order is placed
+    int   s      // 1 = buy, -1 = sell
+    float p
+    float tp
+    float sl
+    bool  locked
+    int   bar = na
+    bool  done = false
+
+var array<Trade> L = array.new<Trade>()
+add(int t, int s, float p, int tpT, int slT, bool lk) =>
+    L.push(Trade.new(t, s, p, p + s * tpT * 0.001, p - s * slT * 0.001, lk))
+    true
+
+if barstate.isfirst
+    add(1577440800000, 1, 109.395, 289, 64, false)  // 1: 2019-12-27 10:00
+    add(1581573600000, 1, 109.736, 391, 160, false)  // 2: 2020-02-13 06:00
+    add(1586984400000, -1, 107.913, 999, 647, false)  // 3: 2020-04-15 21:00
+    add(1593075600000, 1, 106.869, 755, 254, false)  // 4: 2020-06-25 09:00
+    add(1600333200000, -1, 104.83, 442, 83, false)  // 5: 2020-09-17 09:00
+    add(1603213200000, 1, 105.381, 421, 85, false)  // 6: 2020-10-20 17:00
+    add(1609912800000, -1, 103.419, 808, 144, false)  // 7: 2021-01-06 06:00
+    add(1611194400000, 1, 103.371, 1022, 131, false)  // 8: 2021-01-21 02:00
+    add(1614016800000, 1, 105.026, 1180, 142, false)  // 9: 2021-02-22 18:00
+    add(1619571600000, -1, 109.062, 1578, 711, false)  // 10: 2021-04-28 01:00
+    add(1621400400000, 1, 108.633, 1163, 293, false)  // 11: 2021-05-19 05:00
+    add(1622494800000, 1, 109.421, 831, 156, false)  // 12: 2021-05-31 21:00
+    add(1623978000000, 1, 110.008, 800, 312, false)  // 13: 2021-06-18 01:00
+    add(1626181200000, -1, 110.589, 1062, 250, false)  // 14: 2021-07-13 13:00
+    add(1630342800000, -1, 109.982, 304, 80, false)  // 15: 2021-08-30 17:00
+    add(1631509200000, -1, 110.1, 497, 91, false)  // 16: 2021-09-13 05:00
+    add(1632272400000, -1, 109.484, 369, 225, false)  // 17: 2021-09-22 01:00
+    add(1633654800000, 1, 111.621, 495, 150, false)  // 18: 2021-10-08 01:00
+    add(1637301600000, 1, 113.857, 1160, 340, false)  // 19: 2021-11-19 06:00
+    add(1639130400000, 1, 113.282, 669, 178, false)  // 20: 2021-12-10 10:00
+    add(1642442400000, -1, 114.962, 1471, 247, false)  // 21: 2022-01-17 18:00
+    add(1651467600000, 1, 128.659, 2564, 322, false)  // 22: 2022-05-02 05:00
+    add(1653368400000, 1, 126.689, 7686, 448, false)  // 23: 2022-05-24 05:00
+    add(1660683600000, 1, 133.942, 1591, 220, false)  // 24: 2022-08-16 21:00
+    add(1663822800000, 1, 140.667, 5289, 728, false)  // 25: 2022-09-22 05:00
+    add(1667772000000, -1, 147.512, 7062, 1059, false)  // 26: 2022-11-06 22:00
+    add(1670882400000, -1, 137.978, 3391, 868, false)  // 27: 2022-12-12 22:00
+    add(1672236000000, -1, 134.153, 3636, 841, false)  // 28: 2022-12-28 14:00
+    add(1675159200000, 1, 128.7, 4076, 984, false)  // 29: 2023-01-31 10:00
+    add(1677564000000, 1, 135.387, 1510, 872, false)  // 30: 2023-02-28 06:00
+    add(1678842000000, -1, 134.887, 2619, 600, false)  // 31: 2023-03-15 01:00
+    add(1682298000000, -1, 134.673, 1132, 426, false)  // 32: 2023-04-24 01:00
+    add(1684486800000, 1, 137.548, 1341, 304, false)  // 33: 2023-05-19 09:00
+    add(1691168400000, 1, 141.698, 2235, 855, false)  // 34: 2023-08-04 17:00
+    add(1695056400000, 1, 147.512, 517, 152, false)  // 35: 2023-09-18 17:00
+    add(1696870800000, 1, 148.308, 1218, 228, false)  // 36: 2023-10-09 17:00
+    add(1700244000000, -1, 149.947, 1752, 241, false)  // 37: 2023-11-17 18:00
+    add(1700604000000, -1, 149.554, 2406, 382, false)  // 38: 2023-11-21 22:00
+    add(1702288800000, -1, 146.503, 4851, 792, false)  // 39: 2023-12-11 10:00
+    add(1704751200000, 1, 143.479, 2677, 226, false)  // 40: 2024-01-08 22:00
+    add(1709791200000, 1, 146.554, 8130, 668, false)  // 41: 2024-03-07 06:00
+    add(1716282000000, 1, 155.914, 856, 289, false)  // 42: 2024-05-21 09:00
+    add(1717491600000, 1, 154.654, 3068, 501, false)  // 43: 2024-06-04 09:00
+    add(1718182800000, 1, 155.923, 1828, 644, false)  // 44: 2024-06-12 09:00
+    add(1722272400000, -1, 155.162, 12796, 835, false)  // 45: 2024-07-29 17:00
+    add(1731679200000, 1, 154.014, 3286, 625, false)  // 46: 2024-11-15 14:00
+    add(1733220000000, 1, 148.871, 8508, 696, false)  // 47: 2024-12-03 10:00
+    add(1737698400000, -1, 156.424, 1677, 309, false)  // 48: 2025-01-24 06:00
+    add(1738346400000, -1, 155.597, 2559, 421, false)  // 49: 2025-01-31 18:00
+    add(1742418000000, 1, 148.246, 1940, 500, false)  // 50: 2025-03-19 21:00
+    add(1743094800000, 1, 150.0, 1553, 462, false)  // 51: 2025-03-27 17:00
+    add(1746536400000, 1, 142.588, 3285, 585, false)  // 52: 2025-05-06 13:00
+    add(1748984400000, -1, 144.155, 1604, 340, false)  // 53: 2025-06-03 21:00
+    add(1749747600000, 1, 143.155, 4077, 680, false)  // 54: 2025-06-12 17:00
+    add(1753290000000, 1, 146.118, 3058, 510, true)  // 55: 2025-07-23 17:00
+    add(1758056400000, 1, 145.784, 5113, 493, true)  // 56: 2025-09-16 21:00
+    add(1762408800000, 1, 152.938, 1913, 779, true)  // 57: 2025-11-06 06:00
+    add(1763100000000, 1, 153.777, 1436, 328, true)  // 58: 2025-11-14 06:00
+    add(1766052000000, 1, 155.349, 1625, 249, true)  // 59: 2025-12-18 10:00
+    add(1767621600000, 1, 156.187, 1599, 467, true)  // 60: 2026-01-05 14:00
+    add(1772632800000, 1, 156.575, 1860, 341, true)  // 61: 2026-03-04 14:00
+    add(1775005200000, 1, 158.445, 2025, 400, true)  // 62: 2026-04-01 01:00
+    add(1781182800000, 1, 159.73, 1667, 269, true)  // 63: 2026-06-11 13:00
+
+bool okChart = syminfo.tickerid == "OANDA:USDJPY" and timeframe.period == "240"
+var int t0 = time
+
+if okChart
+    for [i, x] in L
+        if (iLocked or not x.locked) and not x.done
+            string id = (x.s > 0 ? "B" : "S") + str.tostring(i + 1)
+            if na(x.bar) and time >= x.t and t0 <= x.t
+                x.bar := bar_index
+                float usdRisk = math.abs(x.p - x.sl) / close
+                float qty = math.max(1.0, math.floor(strategy.equity * iRisk / 100 / usdRisk))
+                bool lim = x.s > 0 ? close > x.p : close < x.p
+                if lim
+                    strategy.entry(id, x.s > 0 ? strategy.long : strategy.short, qty = qty, limit = x.p)
+                else
+                    strategy.entry(id, x.s > 0 ? strategy.long : strategy.short, qty = qty, stop = x.p)
+                strategy.exit("x" + id, id, stop = x.sl, limit = x.tp)
+                label.new(bar_index + 1, x.p, id, style = x.s > 0 ? label.style_label_up : label.style_label_down, color = x.s > 0 ? color.teal : color.maroon, textcolor = color.white, size = size.tiny)
+                box.new(bar_index + 1, x.tp, bar_index + 12, x.p, border_color = na, bgcolor = color.new(color.teal, 80))
+                box.new(bar_index + 1, x.p, bar_index + 12, x.sl, border_color = na, bgcolor = color.new(color.red, 80))
+            else if not na(x.bar) and bar_index - x.bar >= iWait
+                strategy.cancel(id)
+                x.done := true
+
+if barstate.islast and not okChart
+    label.new(bar_index, high, "Use OANDA:USDJPY on the 4h chart", color = color.orange)

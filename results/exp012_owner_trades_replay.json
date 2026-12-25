@@ -1,0 +1,708 @@
+{
+ "experiment": "EXP012",
+ "label": "hand-made trades: replication only. Rules: HYPOTHESIS (H-15 family), not an edge claim",
+ "symbol": "OANDA:USDJPY",
+ "timeframe": "4h",
+ "first_bar_utc": "2019-06-02 21:00",
+ "last_bar_utc": "2025-06-30 21:00",
+ "cost_jpy_per_usd": 0.0177,
+ "owner": {
+  "trades": 54,
+  "locked_not_evaluated": 9,
+  "n": 54,
+  "tp": 47,
+  "net_r": 257.5,
+  "gross_r": 261.3,
+  "median": {
+   "TP": {
+    "stop_atr": 0.9,
+    "rr": 5.33,
+    "trend": 0.11
+   },
+   "SL": {
+    "stop_atr": 0.98,
+    "rr": 4.52,
+    "trend": 1.56
+   }
+  },
+  "groups": {
+   "direction": {
+    "buy": {
+     "n": 33,
+     "tp": 29,
+     "net_r": 162.4
+    },
+    "sell": {
+     "n": 21,
+     "tp": 18,
+     "net_r": 95.0
+    }
+   },
+   "stop_size": {
+    "0.5-1 ATR": {
+     "n": 28,
+     "tp": 24,
+     "net_r": 134.2
+    },
+    "<0.5 ATR": {
+     "n": 4,
+     "tp": 4,
+     "net_r": 27.6
+    },
+    ">=1 ATR": {
+     "n": 22,
+     "tp": 19,
+     "net_r": 95.6
+    }
+   },
+   "reward_risk": {
+    "3-5": {
+     "n": 17,
+     "tp": 14,
+     "net_r": 51.1
+    },
+    "<3": {
+     "n": 11,
+     "tp": 9,
+     "net_r": 19.8
+    },
+    ">=5": {
+     "n": 26,
+     "tp": 24,
+     "net_r": 186.5
+    }
+   },
+   "with_20_day_mean": {
+    "against": {
+     "n": 24,
+     "tp": 23,
+     "net_r": 135.2
+    },
+    "with": {
+     "n": 30,
+     "tp": 24,
+     "net_r": 122.2
+    }
+   },
+   "bpr_within_one_stop": {
+    "no": {
+     "n": 10,
+     "tp": 9,
+     "net_r": 68.8
+    },
+    "yes": {
+     "n": 44,
+     "tp": 38,
+     "net_r": 188.7
+    }
+   },
+   "entry_hour_utc": {
+    "05-12": {
+     "n": 17,
+     "tp": 15,
+     "net_r": 80.5
+    },
+    "13-20": {
+     "n": 21,
+     "tp": 17,
+     "net_r": 96.0
+    },
+    "21-04": {
+     "n": 16,
+     "tp": 15,
+     "net_r": 80.9
+    }
+   },
+   "year": {
+    "2019": {
+     "n": 1,
+     "tp": 0,
+     "net_r": -1.3
+    },
+    "2020": {
+     "n": 5,
+     "tp": 4,
+     "net_r": 10.7
+    },
+    "2021": {
+     "n": 14,
+     "tp": 11,
+     "net_r": 47.5
+    },
+    "2022": {
+     "n": 8,
+     "tp": 8,
+     "net_r": 60.1
+    },
+    "2023": {
+     "n": 11,
+     "tp": 11,
+     "net_r": 47.8
+    },
+    "2024": {
+     "n": 8,
+     "tp": 7,
+     "net_r": 62.2
+    },
+    "2025": {
+     "n": 7,
+     "tp": 6,
+     "net_r": 30.4
+    }
+   }
+  }
+ },
+ "tradingview_parity": {
+  "trades": 54,
+  "differences": []
+ },
+ "improvements": [
+  {
+   "family": "v11 reversal + improvement",
+   "params": {
+    "only_against_20_day_mean": 0,
+    "target_r": "fib 0"
+   },
+   "2020-2023": {
+    "signals": 127,
+    "owner_hits": 11,
+    "owner": 39,
+    "net": {
+     "n": 127,
+     "win": 0.551,
+     "mean_r": 0.296,
+     "total_r": 37.6,
+     "t": 2.61
+    }
+   },
+   "2024-2025H1": {
+    "signals": 46,
+    "owner_hits": 2,
+    "owner": 15,
+    "net": {
+     "n": 46,
+     "win": 0.326,
+     "mean_r": -0.27,
+     "total_r": -12.4,
+     "t": -1.63
+    }
+   }
+  },
+  {
+   "family": "v11 reversal + improvement",
+   "params": {
+    "only_against_20_day_mean": 0,
+    "target_r": 3
+   },
+   "2020-2023": {
+    "signals": 127,
+    "owner_hits": 11,
+    "owner": 39,
+    "net": {
+     "n": 127,
+     "win": 0.276,
+     "mean_r": 0.06,
+     "total_r": 7.6,
+     "t": 0.38
+    }
+   },
+   "2024-2025H1": {
+    "signals": 46,
+    "owner_hits": 2,
+    "owner": 15,
+    "net": {
+     "n": 46,
+     "win": 0.304,
+     "mean_r": 0.192,
+     "total_r": 8.8,
+     "t": 0.7
+    }
+   }
+  },
+  {
+   "family": "v11 reversal + improvement",
+   "params": {
+    "only_against_20_day_mean": 0,
+    "target_r": 5
+   },
+   "2020-2023": {
+    "signals": 127,
+    "owner_hits": 11,
+    "owner": 39,
+    "net": {
+     "n": 127,
+     "win": 0.173,
+     "mean_r": -0.003,
+     "total_r": -0.4,
+     "t": -0.02
+    }
+   },
+   "2024-2025H1": {
+    "signals": 46,
+    "owner_hits": 2,
+    "owner": 15,
+    "net": {
+     "n": 46,
+     "win": 0.217,
+     "mean_r": 0.279,
+     "total_r": 12.8,
+     "t": 0.76
+    }
+   }
+  },
+  {
+   "family": "v11 reversal + improvement",
+   "params": {
+    "only_against_20_day_mean": 1,
+    "target_r": "fib 0"
+   },
+   "2020-2023": {
+    "signals": 48,
+    "owner_hits": 6,
+    "owner": 39,
+    "net": {
+     "n": 48,
+     "win": 0.479,
+     "mean_r": 0.209,
+     "total_r": 10.0,
+     "t": 1.05
+    }
+   },
+   "2024-2025H1": {
+    "signals": 13,
+    "owner_hits": 0,
+    "owner": 15,
+    "net": {
+     "n": 13,
+     "win": 0.231,
+     "mean_r": -0.516,
+     "total_r": -6.7,
+     "t": -1.94
+    }
+   }
+  },
+  {
+   "family": "v11 reversal + improvement",
+   "params": {
+    "only_against_20_day_mean": 1,
+    "target_r": 3
+   },
+   "2020-2023": {
+    "signals": 48,
+    "owner_hits": 6,
+    "owner": 39,
+    "net": {
+     "n": 48,
+     "win": 0.188,
+     "mean_r": -0.285,
+     "total_r": -13.7,
+     "t": -1.25
+    }
+   },
+   "2024-2025H1": {
+    "signals": 13,
+    "owner_hits": 0,
+    "owner": 15,
+    "net": {
+     "n": 13,
+     "win": 0.231,
+     "mean_r": -0.096,
+     "total_r": -1.3,
+     "t": -0.2
+    }
+   }
+  },
+  {
+   "family": "v11 reversal + improvement",
+   "params": {
+    "only_against_20_day_mean": 1,
+    "target_r": 5
+   },
+   "2020-2023": {
+    "signals": 48,
+    "owner_hits": 6,
+    "owner": 39,
+    "net": {
+     "n": 48,
+     "win": 0.104,
+     "mean_r": -0.41,
+     "total_r": -19.7,
+     "t": -1.53
+    }
+   },
+   "2024-2025H1": {
+    "signals": 13,
+    "owner_hits": 0,
+    "owner": 15,
+    "net": {
+     "n": 13,
+     "win": 0.231,
+     "mean_r": 0.365,
+     "total_r": 4.7,
+     "t": 0.5
+    }
+   }
+  }
+ ],
+ "variants": 256,
+ "best_by_family": {
+  "written continuation": {
+   "closest_to_owner": {
+    "family": "written continuation",
+    "params": {
+     "setup_type": 0,
+     "fvg_rule": 0,
+     "max_touches": 2
+    },
+    "2020-2023": {
+     "signals": 39,
+     "owner_hits": 0,
+     "owner": 39,
+     "net": {
+      "n": 39,
+      "win": 0.436,
+      "mean_r": -0.047,
+      "total_r": -1.8,
+      "t": -0.25
+     }
+    },
+    "2024-2025H1": {
+     "signals": 18,
+     "owner_hits": 0,
+     "owner": 15,
+     "net": {
+      "n": 18,
+      "win": 0.056,
+      "mean_r": -0.908,
+      "total_r": -16.4,
+      "t": -8.13
+     }
+    }
+   },
+   "most_owner_entries": {
+    "family": "written continuation",
+    "params": {
+     "setup_type": 0,
+     "fvg_rule": 0,
+     "max_touches": 2
+    },
+    "2020-2023": {
+     "signals": 39,
+     "owner_hits": 0,
+     "owner": 39,
+     "net": {
+      "n": 39,
+      "win": 0.436,
+      "mean_r": -0.047,
+      "total_r": -1.8,
+      "t": -0.25
+     }
+    },
+    "2024-2025H1": {
+     "signals": 18,
+     "owner_hits": 0,
+     "owner": 15,
+     "net": {
+      "n": 18,
+      "win": 0.056,
+      "mean_r": -0.908,
+      "total_r": -16.4,
+      "t": -8.13
+     }
+    }
+   }
+  },
+  "written reversal": {
+   "closest_to_owner": {
+    "family": "written reversal",
+    "params": {
+     "setup_type": 1,
+     "rev_rej_c": 2,
+     "rev_body_box": 1,
+     "confirm_closes": 3,
+     "rev_level": 0
+    },
+    "2020-2023": {
+     "signals": 120,
+     "owner_hits": 11,
+     "owner": 39,
+     "net": {
+      "n": 120,
+      "win": 0.5,
+      "mean_r": 0.184,
+      "total_r": 22.1,
+      "t": 1.56
+     }
+    },
+    "2024-2025H1": {
+     "signals": 49,
+     "owner_hits": 3,
+     "owner": 15,
+     "net": {
+      "n": 49,
+      "win": 0.449,
+      "mean_r": 0.066,
+      "total_r": 3.2,
+      "t": 0.36
+     }
+    }
+   },
+   "most_owner_entries": {
+    "family": "written reversal",
+    "params": {
+     "setup_type": 1,
+     "rev_rej_c": 0,
+     "rev_body_box": 0,
+     "confirm_closes": 2,
+     "rev_level": 0
+    },
+    "2020-2023": {
+     "signals": 250,
+     "owner_hits": 15,
+     "owner": 39,
+     "net": {
+      "n": 250,
+      "win": 0.52,
+      "mean_r": 0.251,
+      "total_r": 62.7,
+      "t": 3.02
+     }
+    },
+    "2024-2025H1": {
+     "signals": 96,
+     "owner_hits": 4,
+     "owner": 15,
+     "net": {
+      "n": 94,
+      "win": 0.436,
+      "mean_r": 0.028,
+      "total_r": 2.7,
+      "t": 0.22
+     }
+    }
+   }
+  },
+  "BPR retest": {
+   "closest_to_owner": {
+    "family": "BPR retest",
+    "params": {
+     "closes": 2,
+     "depth": 0.5,
+     "age": 250,
+     "both": 0,
+     "once": 1
+    },
+    "2020-2023": {
+     "signals": 112,
+     "owner_hits": 6,
+     "owner": 39
+    },
+    "2024-2025H1": {
+     "signals": 52,
+     "owner_hits": 2,
+     "owner": 15
+    }
+   },
+   "most_owner_entries": {
+    "family": "BPR retest",
+    "params": {
+     "closes": 1,
+     "depth": 0.5,
+     "age": 500,
+     "both": 1,
+     "once": 0
+    },
+    "2020-2023": {
+     "signals": 1572,
+     "owner_hits": 19,
+     "owner": 39
+    },
+    "2024-2025H1": {
+     "signals": 577,
+     "owner_hits": 8,
+     "owner": 15
+    }
+   }
+  },
+  "leg through BPR": {
+   "closest_to_owner": {
+    "family": "leg through BPR",
+    "params": {
+     "length": 30,
+     "fib": 50,
+     "closes": 2,
+     "age": 250,
+     "min_atr": 0
+    },
+    "2020-2023": {
+     "signals": 112,
+     "owner_hits": 8,
+     "owner": 39,
+     "net": {
+      "n": 112,
+      "win": 0.509,
+      "mean_r": 0.023,
+      "total_r": 2.6,
+      "t": 0.23
+     }
+    },
+    "2024-2025H1": {
+     "signals": 29,
+     "owner_hits": 2,
+     "owner": 15,
+     "net": {
+      "n": 27,
+      "win": 0.519,
+      "mean_r": 0.14,
+      "total_r": 3.8,
+      "t": 0.57
+     }
+    }
+   },
+   "most_owner_entries": {
+    "family": "leg through BPR",
+    "params": {
+     "length": 30,
+     "fib": 50,
+     "closes": 1,
+     "age": 250,
+     "min_atr": 0
+    },
+    "2020-2023": {
+     "signals": 113,
+     "owner_hits": 8,
+     "owner": 39,
+     "net": {
+      "n": 113,
+      "win": 0.513,
+      "mean_r": 0.038,
+      "total_r": 4.2,
+      "t": 0.37
+     }
+    },
+    "2024-2025H1": {
+     "signals": 29,
+     "owner_hits": 2,
+     "owner": 15,
+     "net": {
+      "n": 27,
+      "win": 0.519,
+      "mean_r": 0.14,
+      "total_r": 3.8,
+      "t": 0.57
+     }
+    }
+   }
+  },
+  "v11 reversal + improvement": {
+   "closest_to_owner": {
+    "family": "v11 reversal + improvement",
+    "params": {
+     "only_against_20_day_mean": 1,
+     "target_r": "fib 0"
+    },
+    "2020-2023": {
+     "signals": 48,
+     "owner_hits": 6,
+     "owner": 39,
+     "net": {
+      "n": 48,
+      "win": 0.479,
+      "mean_r": 0.209,
+      "total_r": 10.0,
+      "t": 1.05
+     }
+    },
+    "2024-2025H1": {
+     "signals": 13,
+     "owner_hits": 0,
+     "owner": 15,
+     "net": {
+      "n": 13,
+      "win": 0.231,
+      "mean_r": -0.516,
+      "total_r": -6.7,
+      "t": -1.94
+     }
+    }
+   },
+   "most_owner_entries": {
+    "family": "v11 reversal + improvement",
+    "params": {
+     "only_against_20_day_mean": 0,
+     "target_r": "fib 0"
+    },
+    "2020-2023": {
+     "signals": 127,
+     "owner_hits": 11,
+     "owner": 39,
+     "net": {
+      "n": 127,
+      "win": 0.551,
+      "mean_r": 0.296,
+      "total_r": 37.6,
+      "t": 2.61
+     }
+    },
+    "2024-2025H1": {
+     "signals": 46,
+     "owner_hits": 2,
+     "owner": 15,
+     "net": {
+      "n": 46,
+      "win": 0.326,
+      "mean_r": -0.27,
+      "total_r": -12.4,
+      "t": -1.63
+     }
+    }
+   }
+  }
+ },
+ "chance_hits_random_signals": {
+  "50": 0.29,
+  "100": 0.56,
+  "200": 1.12,
+  "400": 2.16
+ },
+ "best_net_on_2020_2023": {
+  "family": "written reversal",
+  "params": {
+   "setup_type": 1,
+   "rev_rej_c": 1,
+   "rev_body_box": 0,
+   "confirm_closes": 1,
+   "rev_level": 0
+  },
+  "2020-2023": {
+   "signals": 248,
+   "owner_hits": 12,
+   "owner": 39,
+   "net": {
+    "n": 248,
+    "win": 0.565,
+    "mean_r": 0.35,
+    "total_r": 86.9,
+    "t": 4.23
+   }
+  },
+  "2024-2025H1": {
+   "signals": 100,
+   "owner_hits": 3,
+   "owner": 15,
+   "net": {
+    "n": 98,
+    "win": 0.459,
+    "mean_r": 0.081,
+    "total_r": 8.0,
+    "t": 0.64
+   }
+  },
+  "variants_compared": 207,
+  "deflated_sharpe_2020_2023": 0.163
+ },
+ "variants_with_positive_net": {
+  "2020-2023": 85,
+  "2024-2025H1": 161
+ }
+}
