@@ -2,11 +2,13 @@
 """Local backtest agent for the owner's 4H BPR trades on seven pairs. Simulation only: no broker, no orders.
 
   python3 bpr_agent.py replay   takes the owner's recorded trades (same entries on every run)
-  python3 bpr_agent.py rules    finds entries by itself with the learned leg rule (H-17: failed its test on six pairs)
+  python3 bpr_agent.py rules    finds entries by itself with the owner's written rules v11 (reversal and continuation)
 
 Options: --pair NAME   one pair, such as USDJPY (default: every pair in the bars file)
          --bars FILE   OANDA 4H bars: the bars JSON, or a TradingView CSV export of one pair (needs --pair)
          --out FILE    where to write the trades (default <mode>_trades.csv)
+rules: each setup risks 1 R, split over its three entries (50 / 61.8 / 71 %). The session, the 16:44 New York close and
+the 120 minute limit apply to bars of 30 minutes or less; one 4H candle is longer than the limit, so on 4H they are off.
 Bars from 2025-07-01 on are ignored: the project keeps them for its final test.
 """
 import argparse
@@ -19,7 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-from qe.strategies.bpr_fib_leg import DEFAULT, candidates, select  # noqa: E402
+from qe.strategies.bpr_v11 import backtest  # noqa: E402
 
 LOCK = int(datetime(2025, 7, 1, tzinfo=timezone.utc).timestamp())
 START = int(datetime(2019, 12, 20, tzinfo=timezone.utc).timestamp())
@@ -81,7 +83,9 @@ def recorded(pair):
 def run(mode, pair, t, o, h, l, c):  # noqa: E741
     """Trades of one pair as output rows, with the unrounded net result last."""
     mine = [m for m in recorded(pair) if m[0] >= t[0]]
-    orders = []
+    d = 3 if pair.endswith("JPY") else 5
+    cost = COST.get(pair, 0)
+    done = []                                   # bar, side, entry, stop, target, name, exit bar, result, net R
     if mode == "replay":
         for when, s, p, sl, tp, name in mine:
             i = bisect_left(t, when)
@@ -89,16 +93,17 @@ def run(mode, pair, t, o, h, l, c):  # noqa: E741
             if f is None:
                 print(f"{pair} {name}: price never reached {p}; the bars differ from OANDA's")
                 continue
-            orders.append((f, s, p, sl, tp, name))
+            x, res = walk(h, l, f, s, sl, tp)
+            r = 0.0 if res == "OPEN" else ((tp - p) / (p - sl) if res == "TP" else -1.0) - cost / abs(p - sl)
+            done.append((f, s, p, sl, tp, name, x, res, r))
     else:
-        for n, q in enumerate(select(candidates(o, h, l, c, max(560, bisect_left(t, START))), **DEFAULT), 1):
-            orders.append((q.bar, q.side, q.entry, q.stop, q.target, f"R{n}"))
-    d = 3 if pair.endswith("JPY") else 5
+        clock = min(b - a for a, b in zip(t, t[1:])) <= 1800
+        for q in backtest(t, o, h, l, c, 10 ** -d, d, cost, clock=clock, trade_from=START)[0]:
+            done.append((q.bar, q.side, q.entry, q.stop, q.target, f"{q.kind[0].upper()}{q.setup}-{q.level}", q.exit_bar,
+                         q.result, q.net_r / 3))
     day = "%Y-%m-%d %H:%M"
     rows = []
-    for f, s, p, sl, tp, name in orders:
-        x, res = walk(h, l, f, s, sl, tp)
-        r = 0.0 if res == "OPEN" else ((tp - p) / (p - sl) if res == "TP" else -1.0) - COST.get(pair, 0) / abs(p - sl)
+    for f, s, p, sl, tp, name, x, res, r in done:
         near = min(((abs(bisect_left(t, m[0]) - f), m[5]) for m in mine if m[1] == s and abs(bisect_left(t, m[0]) - f) <= 3
                     and abs(m[2] - p) <= .5 * abs(m[2] - m[3])), default=(0, ""))[1]
         rows.append([pair, name, "BUY" if s > 0 else "SELL", datetime.fromtimestamp(t[f], timezone.utc).strftime(day),
@@ -115,12 +120,12 @@ def main(argv=None):
     a.add_argument("--out")
     a = a.parse_args(argv)
     every, total = [], 0
-    print(f"{'pair':8}{'trades':>7}{'target':>8}{'stop':>6}{'open':>6}{'net R':>9}{'yours':>12}")
+    print(f"{'pair':8}{'entries':>8}{'target':>8}{'stop':>6}{'other':>6}{'net R':>9}{'yours':>12}")
 
     def line(name, rows, n):
         tp, sl = (sum(r[8] == k for r in rows) for k in ("TP", "SL"))
         yours = f"{len({(r[0], r[10]) for r in rows if r[10]})} of {n}"
-        print(f"{name:8}{len(rows):7}{tp:8}{sl:6}{len(rows) - tp - sl:6}{sum(r[11] for r in rows):+9.1f}{yours:>12}")
+        print(f"{name:8}{len(rows):8}{tp:8}{sl:6}{len(rows) - tp - sl:6}{sum(r[11] for r in rows):+9.1f}{yours:>12}")
     for pair, bars in load(a.bars, a.pair).items():
         rows, n = run(a.mode, pair, *bars)
         every, total = every + rows, total + n

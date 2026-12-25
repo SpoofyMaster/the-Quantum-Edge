@@ -1,0 +1,227 @@
+{
+ "experiment": "EXP015",
+ "label": "v11 rules as written: VERIFIED port; edge on 4H REJECTED",
+ "timeframe": "4h",
+ "parity": {
+  "records_equal_to_mql5_detector": 30736
+ },
+ "v11": {
+  "USDJPY": {
+   "setups": 93,
+   "owner_trades": 54,
+   "owner_found": 12,
+   "tp": 99,
+   "sl": 108,
+   "time": 0,
+   "entries": {
+    "n": 207,
+    "win": 0.478,
+    "mean_r": 0.091,
+    "total_r": 18.8,
+    "t": 1.07
+   }
+  },
+  "GBPAUD": {
+   "setups": 90,
+   "owner_trades": 35,
+   "owner_found": 8,
+   "tp": 85,
+   "sl": 127,
+   "time": 0,
+   "entries": {
+    "n": 212,
+    "win": 0.401,
+    "mean_r": -0.087,
+    "total_r": -18.4,
+    "t": -1.04
+   }
+  },
+  "NZDUSD": {
+   "setups": 100,
+   "owner_trades": 50,
+   "owner_found": 7,
+   "tp": 84,
+   "sl": 161,
+   "time": 0,
+   "entries": {
+    "n": 245,
+    "win": 0.343,
+    "mean_r": -0.214,
+    "total_r": -52.3,
+    "t": -2.83
+   }
+  },
+  "GBPJPY": {
+   "setups": 81,
+   "owner_trades": 36,
+   "owner_found": 5,
+   "tp": 63,
+   "sl": 128,
+   "time": 0,
+   "entries": {
+    "n": 191,
+    "win": 0.33,
+    "mean_r": -0.256,
+    "total_r": -48.9,
+    "t": -3.08
+   }
+  },
+  "AUDUSD": {
+   "setups": 98,
+   "owner_trades": 30,
+   "owner_found": 8,
+   "tp": 79,
+   "sl": 158,
+   "time": 0,
+   "entries": {
+    "n": 237,
+    "win": 0.333,
+    "mean_r": -0.235,
+    "total_r": -55.7,
+    "t": -3.08
+   }
+  },
+  "USDCHF": {
+   "setups": 70,
+   "owner_trades": 35,
+   "owner_found": 6,
+   "tp": 58,
+   "sl": 104,
+   "time": 0,
+   "entries": {
+    "n": 162,
+    "win": 0.358,
+    "mean_r": -0.195,
+    "total_r": -31.5,
+    "t": -2.11
+   }
+  },
+  "USDCAD": {
+   "setups": 74,
+   "owner_trades": 22,
+   "owner_found": 6,
+   "tp": 65,
+   "sl": 115,
+   "time": 0,
+   "entries": {
+    "n": 180,
+    "win": 0.361,
+    "mean_r": -0.16,
+    "total_r": -28.9,
+    "t": -1.79
+   }
+  },
+  "ALL": {
+   "setups": 606,
+   "owner_trades": 262,
+   "owner_found": 52,
+   "tp": 533,
+   "sl": 901,
+   "time": 0,
+   "entries": {
+    "n": 1434,
+    "win": 0.372,
+    "mean_r": -0.151,
+    "total_r": -216.9,
+    "t": -4.8
+   }
+  }
+ },
+ "by_period": {
+  "2020-2023": {
+   "n": 1059,
+   "win": 0.364,
+   "mean_r": -0.17,
+   "total_r": -180.3,
+   "t": -4.66
+  },
+  "2024-2025H1": {
+   "n": 375,
+   "win": 0.395,
+   "mean_r": -0.098,
+   "total_r": -36.6,
+   "t": -1.57
+  }
+ },
+ "by_setup": {
+  "reversal": {
+   "n": 1070,
+   "win": 0.364,
+   "mean_r": -0.173,
+   "total_r": -184.7,
+   "t": -4.77
+  },
+  "continuation": {
+   "n": 364,
+   "win": 0.396,
+   "mean_r": -0.088,
+   "total_r": -32.2,
+   "t": -1.39
+  }
+ },
+ "v11_with_clock_rules": {
+  "setups": 237,
+  "owner_trades": 262,
+  "owner_found": 12,
+  "tp": 0,
+  "sl": 61,
+  "time": 398,
+  "entries": {
+   "n": 459,
+   "win": 0.479,
+   "mean_r": -0.066,
+   "total_r": -30.1,
+   "t": -2.46
+  }
+ },
+ "owner_trades": {
+  "n": 262,
+  "why": {
+   "setup there, other price": 45,
+   "no v11 setup": 165,
+   "taken": 52
+  },
+  "found_by_chance": {
+   "mean": 5.7,
+   "max": 13
+  },
+  "reward_risk_median": 6.08,
+  "v11_max_reward_risk": 2.45,
+  "above_v11_max": 254,
+  "holding_hours_median": 88.0,
+  "closed_within_the_entry_candle": 3
+ },
+ "matched": {
+  "n": 52,
+  "owner_tp": 45,
+  "agent_tp": 43,
+  "agent_reward_risk_median": 1.59
+ },
+ "retest_of_ruled_out_box": {
+  "missed_trades": 210,
+  "on_a_ruled_out_box": 44,
+  "expected_by_chance": 19.4
+ },
+ "one_rule_off": {
+  "body_rule": {
+   "owner_found": 70,
+   "entries": 2603
+  },
+  "two_green_candles": {
+   "owner_found": 59,
+   "entries": 1714
+  },
+  "second_close": {
+   "owner_found": 43,
+   "entries": 1485
+  },
+  "continuation_fvg": {
+   "owner_found": 54,
+   "entries": 1616
+  },
+  "sixty_candle_limit": {
+   "owner_found": 55,
+   "entries": 1669
+  }
+ }
+}

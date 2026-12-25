@@ -203,3 +203,5 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
 - [x] R-17 H-17 leg rule: test unchanged on data not used to design it (other pairs, 4H, before 2025-07-01). REJECTED, EXP014.
 - [?] U-27 Owner: blind replay on EURCAD (no trades there yet): decide before the next candle, never step back, note the
   reason for each entry and each skipped setup. About 30 trades; then compare with the 91 % of the older replay trades.
+- [?] U-28 Owner: v11 finds 52 of their 262 trades. Decide which wins where the trades break the written rules: retests of a
+  box that the body rule had ruled out (44 trades), and stops tighter than 100 % (reward:risk above 2.45 in 254 trades).
