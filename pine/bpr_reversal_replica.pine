@@ -1,0 +1,516 @@
+// BPR Reversal Replica - deterministic replica of the owner's reversal rules (BprFvgEA v11, InpSetupType = REVERSAL).
+//
+// The FVG / BPR detection is a port of "ICT Concepts [LuxAlgo]" (c) LuxAlgo, licensed CC BY-NC-SA 4.0
+// (https://creativecommons.org/licenses/by-nc-sa/4.0/); this file is shared under the same licence.
+// Zones = LuxAlgo defaults: Length 5, Options "FVG", BPR on.
+//
+// Research / simulation only: no alerts, no broker connection. HYPOTHESIS H-15, no edge is claimed.
+// Same entries on every run: closed bars only, and nothing before the start date is used, so the result does not
+// depend on how much history the chart loads (the chart must load back to the start date).
+//
+// Rules, bullish BPR tapped from above (a bearish BPR is the mirror image):
+//   T1 / T2   candles touching the box (consecutive ones = one touch); their bodies stay in the box or above it
+//   C1, C2    at least 2 green candles after T1 before the breakout; bodies in the box or above it
+//   Breakout  2 closes below the deepest T1 / T2 wick -> SELL
+//   Fibonacci 100 % = top of the last bounce, 0 % = the new low; limits at 50 / 61.8 / 71 %, moved at every new low
+//   Stop      100 % + buffer; target 0 %
+//@version=6
+strategy("BPR Reversal Replica (LuxAlgo BPR)", "BPR Replica", overlay = true, pyramiding = 100, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = false, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+
+int    iStart    = input.time(timestamp("01 Jan 2020 00:00 +0000"), "Start (fixed anchor)")
+int    iEnd      = input.time(timestamp("31 Dec 2023 23:59 +0000"), "Last bar for new decisions")
+string iSend     = input.string("Both", "Orders sent to the tester", options = ["Both", "Long only", "Short only"], tooltip = "The tester nets positions: with Both, opposite setups open at the same time close each other. The chart labels always show every trade.")
+int    iLen      = input.int(5, "LuxAlgo Length", minval = 3, maxval = 10)
+int    iTouches  = input.int(2, "Touches allowed (T1, T2)", minval = 1)
+int    iRejC     = input.int(2, "Rejection candles (C1, C2)", minval = 0)
+bool   iBody     = input.bool(true, "T1 / T2 / C1 / C2 bodies must stay in the box")
+int    iCloses   = input.int(2, "Closes beyond the level", minval = 1)
+int    iSetupExp = input.int(240, "Bars at the BPR to confirm", minval = 1)
+int    iLegExp   = input.int(60, "Bars after the confirmation to fill", minval = 1)
+float  iF1       = input.float(50.0, "Entry 1 %", minval = 0)
+float  iF2       = input.float(61.8, "Entry 2 %", minval = 0)
+float  iF3       = input.float(71.0, "Entry 3 %", minval = 0)
+float  iStopF    = input.float(100.0, "Stop %")
+int    iBuf      = input.int(10, "Stop buffer, ticks", minval = 0)
+float  iTgtF     = input.float(0.0, "Target %")
+int    iMaxSet   = input.int(5, "Setups at the same time", minval = 1, maxval = 10)
+int    iHold     = input.int(0, "Time stop, bars (0 = off)", minval = 0)
+float  iRisk     = input.float(0.20, "Risk per setup, % equity", maxval = 0.20, minval = 0.01)
+bool   iDraw     = input.bool(true, "Draw setups")
+
+// phases
+int WAIT = 0
+int ZONE = 1
+int BRK  = 2
+int LEG  = 3
+int ORD  = 4
+int FILL = 5
+int DONE = 6
+// level states
+int L_NONE = 0
+int L_PEND = 1
+int L_FILL = 2
+int L_END  = 3
+
+type Setup
+    int   id
+    int   zd
+    int   created
+    int   createdT
+    float B
+    float T
+    int   phase = 0
+    int   touches = 0
+    bool  inEp = false
+    int   touchBar1 = -1
+    int   lastVisit = -1
+    int   brkBar = -1
+    int   nClose = 0
+    int   confirmBar = -1
+    bool  ready = false
+    bool  rej = false
+    int   nRejC = 0
+    float lvlR = 0.0
+    bool  cLvlOn = false
+    float cLvl = 0.0
+    float rO = 0.0
+    float rX = 0.0
+    bool  cAct = false
+    float cL = 0.0
+    float cO = 0.0
+    float cX = 0.0
+    bool  tVisit = false
+    float O = 0.0
+    float X = 0.0
+    int   xBar = -1
+    int   reAnchor = -1
+    bool  busy0 = false
+    bool  everFilled = false
+    float SL = 0.0
+    float TP = 0.0
+    array<int>   st
+    array<float> P
+    array<int>   fb
+    box   bx
+
+var array<Setup> S = array.new<Setup>()
+var int n      = -1
+var int nextId = 1
+// LuxAlgo state: the newest FVG of each side and the newest BPR's left edge of each side
+var float fuTop = na
+var float fuBot = na
+var int   fuL   = na
+var float fdTop = na
+var float fdBot = na
+var int   fdL   = na
+var int   buL   = na
+var int   bdL   = na
+var int   nTrades = 0
+var int   nWin    = 0
+var int   nLoss   = 0
+
+float EPS = syminfo.mintick * 0.001
+bool  on  = time >= iStart
+bool  dec = time <= iEnd
+if on
+    n += 1
+
+rt(float x) => math.round(x / syminfo.mintick) * syminfo.mintick
+fibOf(int k) => k == 0 ? iF1 : k == 1 ? iF2 : iF3
+oid(Setup s, int k) => (s.zd < 0 ? "B" : "S") + str.tostring(s.id) + "-" + str.tostring(k + 1)
+sendDir(int d) => iSend == "Both" or (iSend == "Long only" ? d > 0 : d < 0)
+anySt(Setup s, int v) => s.st.includes(v)
+
+mark(int x, float y, string txt, bool above, color c) =>
+    if iDraw
+        label.new(x, y, txt, style = above ? label.style_label_down : label.style_label_up, color = color.new(c, 20), textcolor = color.white, size = size.tiny)
+    true
+
+finish(Setup s, string why) =>
+    s.phase := DONE
+    if iDraw and not na(s.bx)
+        s.bx.set_right(bar_index)
+        if why != "" and s.touches > 0
+            mark(bar_index, s.zd > 0 ? high : low, "#" + str.tostring(s.id) + " " + why, s.zd > 0, color.gray)
+    true
+
+cancelPend(Setup s) =>
+    for k = 0 to 2
+        if s.st.get(k) == L_PEND
+            s.st.set(k, L_END)
+            strategy.cancel(oid(s, k))
+    true
+
+maybeClosed(Setup s) =>
+    if not anySt(s, L_PEND) and not anySt(s, L_FILL)
+        finish(s, "")
+    true
+
+resetLevels(Setup s) =>
+    for k = 0 to 2
+        s.st.set(k, L_NONE)
+    true
+
+bodyOut(Setup s) => s.zd > 0 ? math.min(open, close) < s.B - EPS : math.max(open, close) > s.T + EPS
+beyondRev(Setup s) => s.zd > 0 ? close < s.lvlR - EPS : close > s.lvlR + EPS
+
+// one bar of the reversal leg in the BPR's direction z: origin = highest high (z > 0), extreme = lowest low after it
+trackRev(Setup s) =>
+    z = s.zd
+    float hu = z > 0 ? high : -low
+    float lu = z > 0 ? low : -high
+    if s.cAct
+        float cL = z * s.cL
+        float cO = z * s.cO
+        float cX = z * s.cX
+        if lu < cL - EPS
+            s.cL := z * lu
+            s.cO := z * lu
+            s.cX := z * lu
+        else if hu > cO + EPS
+            s.cO := z * hu
+            s.cX := z * lu
+        else if lu < cX - EPS
+            s.cX := z * lu
+    if hu > z * s.rO + EPS
+        s.rO := z * hu
+        s.rX := z * lu
+        s.xBar := n
+    else if lu < z * s.rX - EPS
+        s.rX := z * lu
+        s.xBar := n
+    true
+
+startCand(Setup s) =>
+    s.cAct := true
+    s.lastVisit := n
+    s.cL := s.zd > 0 ? low : high
+    s.cO := s.cL
+    s.cX := s.cL
+    true
+
+confirm(Setup s) =>
+    s.O := s.rO
+    s.X := s.rX
+    s.phase := LEG
+    s.confirmBar := n
+    s.ready := true
+    mark(bar_index, s.zd > 0 ? low : high, "#" + str.tostring(s.id) + (s.zd > 0 ? " SELL setup" : " BUY setup"), s.zd < 0, s.zd > 0 ? color.maroon : color.teal)
+    true
+
+expired(Setup s) =>
+    bool r = false
+    if s.touches > 0 and not (s.phase == ZONE and not s.inEp)
+        int from = math.max(s.touchBar1, s.lastVisit)
+        if s.phase == BRK
+            from := math.max(from, s.brkBar)
+        r := n - from > iSetupExp
+    r
+
+// the phases before the confirmation
+stepZone(Setup s) =>
+    int  ph  = s.phase
+    int  z   = s.zd
+    string tag = "#" + str.tostring(s.id) + " "
+    if expired(s)
+        finish(s, "expired")
+    else
+        bool tn = z > 0 ? low <= s.T + EPS : high >= s.B - EPS
+        bool go = true
+        if ph != BRK and s.touches > 0 and n > s.touchBar1 and not beyondRev(s) and (z > 0 ? close > open : close < open)
+            s.nRejC += 1
+            if iBody and s.nRejC <= iRejC and bodyOut(s)
+                finish(s, "no trade: C" + str.tostring(s.nRejC) + " body out")
+                go := false
+        if go and ph == BRK
+            if beyondRev(s)
+                s.nClose += 1
+                trackRev(s)
+                if s.nClose >= iCloses
+                    confirm(s)
+                s.inEp := tn
+                go := false
+            else
+                s.phase := ZONE
+                s.nClose := 0
+        if go and s.phase == ZONE and ph != BRK and s.rej and s.nRejC >= iRejC and beyondRev(s)
+            s.phase := BRK
+            s.brkBar := n
+            s.nClose := 1
+            s.tVisit := false
+            trackRev(s)
+            if not s.inEp
+                startCand(s)
+            if s.nClose >= iCloses
+                confirm(s)
+            s.inEp := tn
+            go := false
+        if go
+            bool early = iRejC > 0 and ph == ZONE and s.touches > 0 and beyondRev(s)
+            if early
+                s.nRejC := 0
+            // inside a visit a close back beyond the near edge is the rejection
+            if tn and s.inEp and (z > 0 ? close > s.T + EPS : close < s.B - EPS)
+                tn := false
+            if tn
+                if not s.inEp and (s.touches >= iTouches or early)
+                    trackRev(s)
+                    startCand(s)
+                    s.tVisit := false
+                    if early and s.touches < iTouches
+                        s.tVisit := true
+                        if iBody and bodyOut(s)
+                            finish(s, "no trade: early tap body out")
+                            go := false
+                else if not s.inEp
+                    s.touches += 1
+                    float w = z > 0 ? low : high
+                    if s.touches == 1
+                        s.touchBar1 := n
+                        s.lvlR := w
+                        s.rO := z > 0 ? high : low
+                        s.rX := w
+                    else
+                        s.cLvlOn := true
+                        s.cLvl := w
+                        trackRev(s)
+                    startCand(s)
+                    s.tVisit := true
+                    mark(bar_index, w, tag + "T" + str.tostring(s.touches), z < 0, color.blue)
+                    if iBody and bodyOut(s)
+                        finish(s, "no trade: T" + str.tostring(s.touches) + " body out")
+                        go := false
+                else
+                    trackRev(s)
+                    if iBody and s.tVisit and bodyOut(s)
+                        finish(s, "no trade: touch body out")
+                        go := false
+                if go
+                    s.phase := ZONE
+                    s.inEp := true
+            else
+                bool rj = s.inEp
+                s.inEp := false
+                if rj
+                    s.tVisit := false
+                if s.phase == ZONE
+                    trackRev(s)
+                if rj
+                    s.rej := true
+                    if s.cLvlOn
+                        s.cLvlOn := false
+                        if z > 0 ? s.cLvl < s.lvlR - EPS : s.cLvl > s.lvlR + EPS
+                            s.lvlR := s.cLvl
+                    if s.cAct
+                        s.rO := s.cO
+                        s.rX := s.cX
+                        s.cAct := false
+    true
+
+// after the confirmation; the trade direction is -zd
+stepLeg(Setup s) =>
+    int  d       = -s.zd
+    bool broken  = d > 0 ? low < s.O - EPS : high > s.O + EPS
+    bool newExt  = d > 0 ? high > s.X + EPS : low < s.X - EPS
+    bool legOver = n - s.confirmBar > iLegExp
+    if s.phase == LEG
+        if broken
+            finish(s, "leg broken")
+        else if legOver
+            finish(s, "leg expired")
+        else
+            if newExt
+                s.X := d > 0 ? high : low
+                s.xBar := n
+            s.ready := true
+    else if s.phase == ORD
+        if newExt
+            cancelPend(s)
+            resetLevels(s)
+            s.reAnchor := n
+            s.X := d > 0 ? high : low
+            s.xBar := n
+            s.phase := LEG
+            s.ready := not legOver
+        else if broken or legOver
+            cancelPend(s)
+            finish(s, broken ? "leg broken" : "leg expired")
+    else if s.phase == FILL
+        if anySt(s, L_PEND)
+            bool hit = d > 0 ? high >= s.TP - EPS : low <= s.TP + EPS
+            if hit or newExt or legOver
+                cancelPend(s)
+        maybeClosed(s)
+    true
+
+closeLevel(Setup s, int k, bool win, string why, float px) =>
+    s.st.set(k, L_END)
+    mark(bar_index, px, oid(s, k) + " " + why, s.zd > 0 ? not win : win, win ? color.green : color.red)
+    true
+
+if on
+    // ---- executor: exits of levels filled on an earlier bar (stop first), then fills of limits placed earlier
+    for s in S
+        s.ready := false
+        int d = -s.zd
+        bool sl = d > 0 ? low <= s.SL + EPS : high >= s.SL - EPS
+        bool tp = d > 0 ? high >= s.TP - EPS : low <= s.TP + EPS
+        if s.phase == FILL
+            bool any = false
+            for k = 0 to 2
+                if s.st.get(k) == L_FILL
+                    bool tm = iHold > 0 and n - s.fb.get(k) >= iHold
+                    if sl or tp or tm
+                        bool win = sl ? false : tp ? true : (d * (close - s.P.get(k)) > 0)
+                        closeLevel(s, k, win, sl ? "SL" : tp ? "TP" : "TIME", sl ? s.SL : tp ? s.TP : close)
+                        if win
+                            nWin += 1
+                        else
+                            nLoss += 1
+                        if not sl and not tp
+                            strategy.close(oid(s, k))
+                        any := true
+            if any
+                maybeClosed(s)
+        if s.phase == ORD or s.phase == FILL
+            bool stopped = false
+            for k = 0 to 2
+                if s.st.get(k) == L_PEND and (d > 0 ? low <= s.P.get(k) + EPS : high >= s.P.get(k) - EPS)
+                    s.st.set(k, L_FILL)
+                    s.fb.set(k, n)
+                    s.phase := FILL
+                    s.everFilled := true
+                    nTrades += 1
+                    if iDraw
+                        mark(bar_index, s.P.get(k), oid(s, k) + (d > 0 ? " BUY " : " SELL ") + str.tostring(s.P.get(k), format.mintick) + "\nSL " + str.tostring(s.SL, format.mintick) + "  TP " + str.tostring(s.TP, format.mintick), d < 0, d > 0 ? color.teal : color.maroon)
+                    if sl
+                        closeLevel(s, k, false, "SL", s.SL)
+                        nLoss += 1
+                        stopped := true
+                    else if sendDir(d)
+                        // the target counts from the bar after the fill (its order within the fill bar is unknown)
+                        strategy.exit("x" + oid(s, k), oid(s, k), stop = s.SL, limit = s.TP)
+            if stopped
+                maybeClosed(s)
+        s.busy0 := s.phase == ORD or s.phase == FILL
+
+    // ---- LuxAlgo ICT Concepts: FVG (displacement body > SMA(body, len), small wicks) and BPR
+    float sumB = 0.0
+    if n >= iLen
+        for j = 1 to iLen
+            sumB += math.abs(close[j] - open[j])
+    float mb   = sumB / iLen
+    float b1   = math.abs(close[1] - open[1])
+    bool  big  = n >= iLen and b1 > mb and high[1] - math.max(close[1], open[1]) < b1 * 0.36 and math.min(close[1], open[1]) - low[1] < b1 * 0.36
+    bool  imbUp = big and close[1] > open[1] and low > high[2]
+    bool  imbDn = big and close[1] < open[1] and high < low[2]
+    if imbUp
+        fuTop := low
+        fuBot := high[2]
+        fuL   := n - 2
+    if imbDn
+        fdTop := low[2]
+        fdBot := high
+        fdL   := n - 2
+
+    // ---- existing setups in creation order
+    for s in S
+        if s.phase == WAIT or s.phase == ZONE or s.phase == BRK
+            stepZone(s)
+        else if s.phase != DONE
+            stepLeg(s)
+
+    // ---- new BPRs
+    if not na(fuTop) and not na(fdTop)
+        int left = math.min(fuL, fdL)
+        for side = 0 to 1
+            float bot = side == 0 ? fuBot : fdBot
+            float top = side == 0 ? fdTop : fuTop
+            bool  ov  = side == 0 ? (fuBot < fdTop and fdBot < fuBot) : (fdBot < fuTop and fuBot < fdBot)
+            int   lst = side == 0 ? buL : bdL
+            if ov and (na(lst) or lst != left)
+                if side == 0
+                    buL := left
+                else
+                    bdL := left
+                int pos = close > bot ? 1 : close < top ? -1 : 0
+                if pos != 0
+                    int id = nextId
+                    nextId += 1
+                    bool brokenNow = pos == 1 ? low < bot : high > top
+                    if not brokenNow and top > bot
+                        Setup s = Setup.new(id = id, zd = pos, created = n, createdT = time, B = bot, T = top)
+                        s.st := array.new<int>(3, L_NONE)
+                        s.P  := array.new<float>(3, 0.0)
+                        s.fb := array.new<int>(3, -1)
+                        if iDraw
+                            color bc = pos > 0 ? color.new(#00E676, 88) : color.new(#FF5252, 88)
+                            s.bx := box.new(bar_index - (n - left), top, bar_index + 1, bot, border_color = color.new(bc, 50), bgcolor = bc, extend = extend.none, text = "#" + str.tostring(id), text_size = size.tiny, text_color = color.gray)
+                        S.push(s)
+
+    // ---- decisions in creation order; one trade per leg
+    int used = 0
+    for s in S
+        if s.busy0
+            used += 1
+    int slots = math.max(iMaxSet - used, 0)
+    if dec
+        for s in S
+            if s.phase == LEG and s.ready
+                int d = -s.zd
+                bool dup = false
+                for j in S
+                    if j.id != s.id and (j.phase == ORD or j.phase == FILL or (j.phase == LEG and j.busy0)) and j.zd == s.zd and math.abs(j.O - s.O) < 0.5 * syminfo.mintick
+                        dup := true
+                        break
+                bool own = s.reAnchor == n
+                if dup
+                    finish(s, "same leg")
+                else if own or slots > 0
+                    float L = d * (s.X - s.O)
+                    if L <= 0
+                        finish(s, "bad leg")
+                    else
+                        float sl = rt(s.X - d * iStopF / 100 * L - d * iBuf * syminfo.mintick)
+                        float tp = rt(s.X - d * iTgtF / 100 * L)
+                        int placed = 0
+                        for k = 0 to 2
+                            float f = fibOf(k)
+                            float p = s.X - d * f / 100 * L
+                            bool ok = f > 0 and d * (p - sl) > 0 and d * (tp - p) > 0 and (d > 0 ? close > p + EPS : close < p - EPS)
+                            if ok
+                                placed += 1
+                                s.st.set(k, L_PEND)
+                                s.P.set(k, rt(p))
+                        if placed == 0
+                            resetLevels(s)
+                            if n != s.confirmBar and n != s.xBar
+                                finish(s, "no level")
+                        else
+                            s.SL := sl
+                            s.TP := tp
+                            s.phase := ORD
+                            if not own
+                                slots -= 1
+                            if sendDir(d)
+                                for k = 0 to 2
+                                    if s.st.get(k) == L_PEND
+                                        float pk = s.P.get(k)
+                                        // USD account: risk in account currency / (distance converted to USD)
+                                        float qty = math.max(1.0, math.floor(strategy.equity * iRisk / 100 / 3 / (math.abs(pk - sl) * syminfo.pointvalue / (syminfo.currency == "USD" ? 1.0 : close))))
+                                        strategy.entry(oid(s, k), d > 0 ? strategy.long : strategy.short, qty = qty, limit = pk)
+                                        strategy.exit("x" + oid(s, k), oid(s, k), stop = sl)
+
+    // ---- drop the finished setups, extend the live boxes
+    if S.size() > 0
+        for i = S.size() - 1 to 0
+            Setup s = S.get(i)
+            if s.phase == DONE
+                S.remove(i)
+            else if iDraw and not na(s.bx)
+                s.bx.set_right(bar_index + 1)
+
+var table tb = table.new(position.bottom_right, 1, 1, bgcolor = color.new(color.black, 20))
+if barstate.islast and iDraw
+    bool wrong = syminfo.prefix != "OANDA"
+    table.cell(tb, 0, 0, (wrong ? "WARNING: not an OANDA chart\n" : "") + "BPR Replica  entries " + str.tostring(nTrades) + "  TP " + str.tostring(nWin) + "  SL " + str.tostring(nLoss), text_color = wrong ? color.orange : color.white, text_size = size.small)

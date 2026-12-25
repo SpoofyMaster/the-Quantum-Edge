@@ -194,3 +194,7 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
 - [?] U-21 User: compile v9 and send every compiler message. Run the tester with `InpSetupType = REVERSAL` and check
   that no reversal comes without 2 rejection candles after T1 (the `REJECT` / `BREAKOUT` log lines show the count);
   send the `[BFEA]` lines and the `BFEA9_*` CSV files.
+- [x] R-7 EXP011 (2026-12-25, journal day16): Pine replica of the v11 reversal rules on OANDA:USDJPY 4H, compiled on
+  TradingView; 109 / 109 entries identical to the detector.
+- [?] U-25 User: give the replay trades (screenshots or a Mac session with computer use); none is confirmed yet. Confirm
+  the Fibonacci levels, stop and target used on 4H.

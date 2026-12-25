@@ -23,6 +23,8 @@ static int retryBar = -1;                          // v10 tests: on this bar the
                                                    // decision with NotifyRetry (no order sent), like the EA's waits
 static bool keepOrders = false;                    // 9.01 tests: env.keepOrders = !env.sessionEntryOk (the EA's mapping
                                                    // with InpCancelAtSessionEnd = false, without its rollover timing)
+static bool closesOut = false;                     // EXP011: print H_CLOSE lines (exits of levels, reason SL / TP / HOLD)
+static bool sameBarSL = false;                     // EXP011: a stop reached on the fill bar closes the level on that bar
 static bool extOut = false;                        // v7 tests: extra fields (never in the parity runs)
 
 static void SetParam(BfParams &p, BfEngineParams &ep, double &sp, int &tradeFrom, int &holdBars, const char *kv)
@@ -67,6 +69,8 @@ static void SetParam(BfParams &p, BfEngineParams &ep, double &sp, int &tradeFrom
    else if(k == "pend_max_sec") p.pendingMaxSec = (int)v;            // v10, EA only: 0 = off
    else if(k == "bar_sec") barSec = (int)v;                          // v10 tests
    else if(k == "fills") fillsOut = v != 0;                          // v10 tests
+   else if(k == "closes") closesOut = v != 0;                        // EXP011
+   else if(k == "same_bar_sl") sameBarSL = v != 0;                   // EXP011
    else if(k == "slots") slotsOut = v != 0;                          // v10 tests
    else if(k == "retry_bar") retryBar = (int)v;                      // v10 tests
    else if(k == "risk_off_from") riskOffFrom = (int)v;               // v10 tests
@@ -122,6 +126,12 @@ int main(int argc, char **argv)
       printf("{\"n\":%d,\"id\":%d,\"ev\":\"%s\",\"dir\":%d,\"k\":0,\"reason\":null,\"P\":%s,\"SL\":%s,\"TP\":%s,\"O\":null,\"X\":null}\n",
              n, t.id, ev, t.dir, Num(t.P).c_str(), Num(t.SL).c_str(), Num(t.TP).c_str());
      };
+   auto cline = [&](int n, const std::pair<int, int> &key, const HOrd &q, const char *why, double px)
+     {
+      if(closesOut)
+         printf("{\"n\":%d,\"id\":%d,\"ev\":\"H_CLOSE\",\"dir\":%d,\"k\":%d,\"reason\":\"%s\",\"P\":%s,\"SL\":%s,\"TP\":%s,\"O\":null,\"X\":null}\n",
+                n, key.first, q.dir, key.second, why, Num(px).c_str(), Num(q.SL).c_str(), Num(q.TP).c_str());
+     };
    auto flush = [&]()
      {
       for(int k = 0; k < det.EventCount(); k++)
@@ -156,7 +166,14 @@ int main(int argc, char **argv)
             if(q.dir > 0) out = (l <= q.SL || h >= q.TP || u - q.bar >= holdBars);
             else out = (h + sp >= q.SL || l + sp <= q.TP || u - q.bar >= holdBars);
            }
-         if(out) { std::pair<int, int> key = it->first; it = pos.erase(it); det.NotifyClosed(key.first, key.second); }
+         if(out)
+           {
+            std::pair<int, int> key = it->first;
+            HOrd qc = q;
+            bool sl = (qc.dir > 0) ? (l <= qc.SL) : (h + sp >= qc.SL);          // stop first
+            bool tp = (qc.dir > 0) ? (h >= qc.TP) : (l + sp <= qc.TP);
+            cline(u, key, qc, sl ? "SL" : (tp ? "TP" : "HOLD"), sl ? qc.SL : (tp ? qc.TP : C[u]));
+            it = pos.erase(it); det.NotifyClosed(key.first, key.second); }
          else ++it;
         }
       // v6 touch entries: open at this bar's open (decided on an earlier bar), exits from the next bar on
@@ -183,6 +200,7 @@ int main(int argc, char **argv)
          else ++it;
         }
       // fills of levels decided on an earlier bar
+      std::vector<std::pair<int, int>> closedNow;       // EXP011: stopped on the fill bar, reported after every fill
       for(auto it = pend.begin(); it != pend.end();)
         {
          const HOrd &q = it->second;
@@ -198,9 +216,16 @@ int main(int argc, char **argv)
                printf("{\"n\":%d,\"id\":%d,\"ev\":\"H_FILL\",\"dir\":%d,\"k\":%d,\"reason\":null,\"P\":%s,\"SL\":%s,\"TP\":%s,\"O\":null,\"X\":null}\n",
                       u, key.first, q.dir, key.second, Num(q.P).c_str(), Num(q.SL).c_str(), Num(q.TP).c_str());
             det.NotifyFilled(key.first, key.second);
+            if(sameBarSL && ((np.dir > 0) ? (l <= np.SL) : (h + sp >= np.SL)))
+              {
+               cline(u, key, np, "SL", np.SL);
+               pos.erase(key);
+               closedNow.push_back(key);
+              }
            }
          else ++it;
         }
+      for(const auto &key : closedNow) det.NotifyClosed(key.first, key.second);
       flush();
       BfEngineEvents ev;
       BfClearEngineEvents(ev);
