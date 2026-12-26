@@ -6,7 +6,8 @@
 // trades only the boxes that this code draws. Changes to the copy are marked "added".
 //
 // Simulation only: no alerts, no broker connection. No edge is claimed: on 4H these rules lost money (EXP015).
-// The same logic as qe/strategies/bpr_v11.py. Closed bars only; nothing before the start date is used.
+// The same logic as qe/strategies/bpr_v11.py. The boxes follow the forming candle, as in the indicator; setups and orders
+// use closed candles only; nothing before the start date is used.
 //
 // Box tapped from above (from below everything is mirrored):
 //   T1 / T2       candles that touch the box; their bodies must not close below it
@@ -14,7 +15,7 @@
 //   Continuation  a rejection, then 2 closes above the last touch candle's high, with an FVG of the move -> BUY
 //   Orders        limits on the Fibonacci of the leg, moved at every new extreme; stop 100 % + 10 ticks; target 0 %
 //@version=6
-strategy("BPR v11 Strategy (LuxAlgo BPR, OANDA)", "BPR v11", overlay = true, pyramiding = 100, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = false, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+strategy("BPR v11 Strategy (LuxAlgo BPR, OANDA)", "BPR v11 (version 6)", overlay = true, pyramiding = 100, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
 
 //-----------------------------------------------------------------------------{
 // ICT Concepts [LuxAlgo]: settings of the BPR (same names and order as in the indicator)
@@ -198,7 +199,7 @@ float usual = switch syminfo.ticker
     "AUDUSD" => 0.00012
     "USDCHF" => 0.00014
     "USDCAD" => 0.00015
-    => 0.0
+    => close * 0.00012 // other symbols: a rough 0.012 % of the price
 float cost  = iCost >= 0 ? iCost : usual
 string NY = "America/New_York"
 
@@ -223,7 +224,9 @@ flatAt(int t) =>
     t <= cut ? cut : cut + 86400000
 due(int filledAt, int now) => clock and (now - filledAt >= 7200000 or now >= flatAt(filledAt))
 
-near(int x) => math.max(x, bar_index - 9000)
+// drawings may start far back: without this buffer the script stops in Replay and on live candles
+max_bars_back(time, 5000)
+near(int x) => math.max(x, bar_index - 4900)
 mark(int x, float y, string txt, bool above, color c) =>
     label.new(near(x), y, txt, style = above ? label.style_label_down : label.style_label_up, color = color.new(c, 15), textcolor = color.white, size = size.tiny)
 // entries sit left of their candle and exits right of it; the details are in the tooltip
@@ -735,7 +738,8 @@ if imbalanceDN
     fdN := bn
     fdY := low[1]
 
-if on
+// the boxes above are redrawn on every tick, as in the indicator; the rules below run once, when the candle has closed
+if on and barstate.isconfirmed
     // ---- orders: exits of entries filled on an earlier candle (stop first), then fills of limits placed earlier
     for s in S
         s.ready := false
@@ -902,5 +906,5 @@ if on
 
 var table tb = table.new(position.bottom_right, 1, 1, bgcolor = color.new(color.black, 15))
 if barstate.islast or barstate.islastconfirmedhistory
-    string txt = not oanda ? "NO TRADES: this is not an OANDA chart. Open OANDA:" + syminfo.ticker : "BPR v11 on OANDA, BPR drawn by ICT Concepts [LuxAlgo]\nSetups traded " + str.tostring(Q.setups) + ", entries " + str.tostring(Q.entries) + "\nTP " + str.tostring(Q.tp) + "   SL " + str.tostring(Q.sl) + (Q.tm > 0 ? "   time " + str.tostring(Q.tm) : "") + "\nResult " + str.tostring(Q.r, "+0.0;-0.0") + "R after estimated costs" + (time > iEnd ? "\nNo new orders after " + str.format_time(iEnd, "yyyy-MM-dd", "UTC") + " (see Settings)" : "")
+    string txt = not oanda ? "NO TRADES: this is not an OANDA chart. Open OANDA:" + syminfo.ticker : "Version 6, OANDA, BPR drawn by ICT Concepts [LuxAlgo]\nSetups traded " + str.tostring(Q.setups) + ", entries " + str.tostring(Q.entries) + "\nTP " + str.tostring(Q.tp) + "   SL " + str.tostring(Q.sl) + (Q.tm > 0 ? "   time " + str.tostring(Q.tm) : "") + "\nResult " + str.tostring(Q.r, "+0.0;-0.0") + "R after estimated costs" + (time > iEnd ? "\nNo new orders after " + str.format_time(iEnd, "yyyy-MM-dd", "UTC") + " (see Settings)" : "")
     table.cell(tb, 0, 0, txt, text_color = oanda ? color.white : color.orange, text_size = size.small, text_halign = text.align_left)
