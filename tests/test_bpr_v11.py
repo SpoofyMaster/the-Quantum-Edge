@@ -151,3 +151,14 @@ def test_saved_result():
     r = json.loads((ROOT / "results/exp015_v11_agent.json").read_text())
     assert sum(r["owner_trades"]["why"].values()) == r["owner_trades"]["n"] == 262
     assert r["owner_trades"]["why"]["taken"] == r["v11"]["ALL"]["owner_found"]
+
+
+def test_a_box_the_indicator_no_longer_draws_ends_its_setups():
+    bars = walk(6000, 7)
+    det = go(bars, visible=2)[1]
+    gone = [e for e in det.events if e[5] == "NOT_DRAWN"]
+    assert gone and not [e for e in go(bars)[1].events if e[5] == "NOT_DRAWN"]
+    confirmed = {e[1]: e[0] for e in det.events if e[2] == "CONFIRM"}
+    assert not [e for e in gone if e[1] in confirmed]           # only setups that are not confirmed yet
+    cut = go(bars[:3000], visible=2)[1].events                  # causal: later bars change nothing earlier
+    assert cut == [e for e in det.events if e[0] < 3000]

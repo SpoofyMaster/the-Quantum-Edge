@@ -1,0 +1,472 @@
+{
+ "experiment": "EXP018",
+ "label": "HYPOTHESIS, four variants; none is an edge claim",
+ "timeframe": "4h",
+ "owner_trades": 262,
+ "pairs_columns": [
+  "setups",
+  "entries",
+  "tp",
+  "sl",
+  "r_per_setup"
+ ],
+ "variants": [
+  {
+   "visible": null,
+   "owner_found": 52,
+   "total_r_per_setup": -70.6,
+   "all": {
+    "n": 1417,
+    "win": 0.373,
+    "mean_r": -0.149,
+    "total_r": -211.7,
+    "t": -4.72
+   },
+   "pairs": {
+    "USDJPY": [
+     92,
+     204,
+     99,
+     105,
+     7.4
+    ],
+    "GBPAUD": [
+     90,
+     212,
+     85,
+     127,
+     -6.1
+    ],
+    "NZDUSD": [
+     100,
+     245,
+     84,
+     161,
+     -17.4
+    ],
+    "GBPJPY": [
+     77,
+     180,
+     58,
+     122,
+     -16.7
+    ],
+    "AUDUSD": [
+     97,
+     234,
+     79,
+     155,
+     -17.5
+    ],
+    "USDCHF": [
+     70,
+     162,
+     58,
+     104,
+     -10.5
+    ],
+    "USDCAD": [
+     74,
+     180,
+     65,
+     115,
+     -9.6
+    ]
+   }
+  },
+  {
+   "visible": 20,
+   "owner_found": 52,
+   "total_r_per_setup": -70.5,
+   "all": {
+    "n": 1391,
+    "win": 0.372,
+    "mean_r": -0.152,
+    "total_r": -211.5,
+    "t": -4.76
+   },
+   "pairs": {
+    "USDJPY": [
+     91,
+     201,
+     99,
+     102,
+     8.4
+    ],
+    "GBPAUD": [
+     90,
+     212,
+     85,
+     127,
+     -6.1
+    ],
+    "NZDUSD": [
+     98,
+     239,
+     84,
+     155,
+     -15.4
+    ],
+    "GBPJPY": [
+     76,
+     179,
+     57,
+     122,
+     -17.1
+    ],
+    "AUDUSD": [
+     94,
+     227,
+     78,
+     149,
+     -15.8
+    ],
+    "USDCHF": [
+     70,
+     162,
+     58,
+     104,
+     -10.5
+    ],
+    "USDCAD": [
+     70,
+     171,
+     56,
+     115,
+     -14.1
+    ]
+   }
+  },
+  {
+   "visible": 10,
+   "owner_found": 52,
+   "total_r_per_setup": -69.8,
+   "all": {
+    "n": 1361,
+    "win": 0.371,
+    "mean_r": -0.154,
+    "total_r": -209.4,
+    "t": -4.77
+   },
+   "pairs": {
+    "USDJPY": [
+     88,
+     194,
+     95,
+     99,
+     7.5
+    ],
+    "GBPAUD": [
+     90,
+     212,
+     85,
+     127,
+     -6.1
+    ],
+    "NZDUSD": [
+     95,
+     231,
+     82,
+     149,
+     -14.1
+    ],
+    "GBPJPY": [
+     76,
+     179,
+     57,
+     122,
+     -17.1
+    ],
+    "AUDUSD": [
+     90,
+     219,
+     73,
+     146,
+     -17.1
+    ],
+    "USDCHF": [
+     68,
+     156,
+     58,
+     98,
+     -8.4
+    ],
+    "USDCAD": [
+     69,
+     170,
+     55,
+     115,
+     -14.4
+    ]
+   }
+  },
+  {
+   "visible": 5,
+   "owner_found": 51,
+   "total_r_per_setup": -68.2,
+   "all": {
+    "n": 1310,
+    "win": 0.37,
+    "mean_r": -0.156,
+    "total_r": -204.7,
+    "t": -4.75
+   },
+   "pairs": {
+    "USDJPY": [
+     87,
+     191,
+     95,
+     96,
+     8.5
+    ],
+    "GBPAUD": [
+     90,
+     212,
+     85,
+     127,
+     -6.1
+    ],
+    "NZDUSD": [
+     87,
+     212,
+     73,
+     139,
+     -15.1
+    ],
+    "GBPJPY": [
+     73,
+     174,
+     55,
+     119,
+     -16.7
+    ],
+    "AUDUSD": [
+     87,
+     216,
+     70,
+     146,
+     -18.0
+    ],
+    "USDCHF": [
+     65,
+     147,
+     55,
+     92,
+     -7.9
+    ],
+    "USDCAD": [
+     65,
+     158,
+     52,
+     106,
+     -12.9
+    ]
+   }
+  },
+  {
+   "visible": 2,
+   "owner_found": 49,
+   "total_r_per_setup": -63.3,
+   "all": {
+    "n": 1162,
+    "win": 0.367,
+    "mean_r": -0.163,
+    "total_r": -189.8,
+    "t": -4.69
+   },
+   "pairs": {
+    "USDJPY": [
+     77,
+     167,
+     88,
+     79,
+     11.3
+    ],
+    "GBPAUD": [
+     78,
+     188,
+     67,
+     121,
+     -12.0
+    ],
+    "NZDUSD": [
+     76,
+     188,
+     65,
+     123,
+     -12.9
+    ],
+    "GBPJPY": [
+     61,
+     145,
+     47,
+     98,
+     -12.8
+    ],
+    "AUDUSD": [
+     78,
+     195,
+     62,
+     133,
+     -17.5
+    ],
+    "USDCHF": [
+     61,
+     137,
+     50,
+     87,
+     -8.5
+    ],
+    "USDCAD": [
+     59,
+     142,
+     48,
+     94,
+     -10.8
+    ]
+   }
+  }
+ ],
+ "tradingview": {
+  "from_2020_01_01": {
+   "USDJPY": [
+    91,
+    201,
+    99,
+    102,
+    8.4
+   ],
+   "GBPAUD": [
+    94,
+    223,
+    90,
+    133,
+    -5.5
+   ],
+   "NZDUSD": [
+    102,
+    248,
+    90,
+    158,
+    -13.6
+   ],
+   "GBPJPY": [
+    76,
+    179,
+    57,
+    122,
+    -17.1
+   ],
+   "AUDUSD": [
+    94,
+    227,
+    78,
+    149,
+    -15.8
+   ],
+   "USDCHF": [
+    75,
+    169,
+    63,
+    106,
+    -8.9
+   ],
+   "USDCAD": [
+    76,
+    187,
+    63,
+    124,
+    -13.6
+   ]
+  },
+  "from_first_python_bar": {
+   "USDJPY": [
+    91,
+    201,
+    99,
+    102,
+    8.4
+   ],
+   "GBPAUD": [
+    90,
+    212,
+    85,
+    127,
+    -6.1
+   ],
+   "NZDUSD": [
+    98,
+    239,
+    84,
+    155,
+    -15.4
+   ],
+   "GBPJPY": [
+    76,
+    179,
+    57,
+    122,
+    -17.1
+   ],
+   "AUDUSD": [
+    94,
+    227,
+    78,
+    149,
+    -15.8
+   ],
+   "USDCHF": [
+    70,
+    162,
+    58,
+    104,
+    -10.5
+   ],
+   "USDCAD": [
+    71,
+    174,
+    59,
+    115,
+    -12.4
+   ]
+  },
+  "note": "USDCAD has one setup more than Python (R6, three targets, +1.67R): its box uses an FVG older than the first Python bar."
+ },
+ "boxes": {
+  "symbol": "OANDA:USDJPY",
+  "timeframe": "4h",
+  "compared": "price edges, left edge, colour, style; right edge up to the forming candle",
+  "replay_dates": [
+   "2020-06-29",
+   "2021-01-29",
+   "2021-09-15",
+   "2022-05-24",
+   "2023-03-10",
+   "2024-01-09",
+   "2024-09-20",
+   "2025-05-30"
+  ],
+  "indicator_boxes": [
+   14,
+   13,
+   16,
+   6,
+   13,
+   9,
+   15,
+   15
+  ],
+  "found_in_strategy": [
+   14,
+   13,
+   16,
+   6,
+   13,
+   9,
+   15,
+   15
+  ],
+  "extra_in_strategy_on_loaded_bars": 0,
+  "note": "Open boxes end one candle earlier in the strategy, and one had not turned dashed yet: it uses closed candles only."
+ }
+}

@@ -13,7 +13,7 @@ is shared under the same licence, for non-commercial use. HYPOTHESIS H-14 / H-15
 """
 import math
 from collections import namedtuple
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -36,6 +36,7 @@ class Setup:
     id: int
     kind: str                                   # "continuation" / "reversal"
     zd: int                                     # +1 = support box, tested from above
+    zone: object = field(kw_only=True)              # the BPR of the indicator engine
     B: float                                    # box bottom and top, zone frame
     T: float
     created: int
@@ -81,11 +82,12 @@ def rounded(x, tick, digits):
 
 class Detector:
     def __init__(self, tick, digits, cost, max_cost_r=MAX_COST_R, fibs=FIBS, stop_fib=100.0, target_fib=0.0,
-                 box="luxalgo"):
+                 box="luxalgo", visible=None):
         self.tick, self.digits, self.cost, self.max_cost_r = tick, digits, cost, max_cost_r
         self.fibs, self.stop_fib, self.target_fib = fibs, stop_fib, target_fib
         self.box = box                          # "luxalgo", or for boxes larger than the overlap: "overlap", "skip"
-        self.engine = LuxBprEngine(BprParams(mode="Historical", length=5, vis_boxes=2))
+        self.engine = LuxBprEngine(BprParams(mode="Historical", length=5, vis_boxes=visible or 2))
+        self.visible = visible                  # "# Visible FVG's": a BPR the indicator no longer draws is dropped; None = kept
         self.setups, self.events, self.placed, self.cancelled = [], [], [], []
         self.next_id, self.fvg = 1, {1: -1, -1: -1}
 
@@ -128,6 +130,12 @@ class Detector:
             if (kind, "new") in ev or (kind, "update") in ev:
                 self.fvg[d] = n
         frame = {1: (o, h, l, c), -1: (-o, -l, -h, -c)}
+        if self.visible:
+            drawn = {id(z) for z in (*self.engine.bpr_up, *self.engine.bpr_dn)}
+            for s in self.setups:
+                if s.phase in ("WAIT", "ZONE", "BREAK") and id(s.zone) not in drawn:
+                    self.done(s, n, "NOT_DRAWN")
+            self.setups = [s for s in self.setups if s.phase != "DONE"]
         for s in self.setups:
             if s.phase == "WAIT" and frame[s.zd][2] > s.T:
                 continue                                        # price has not come to the box yet
@@ -153,7 +161,7 @@ class Detector:
             bottom, top = overlap
         B, T = (bottom, top) if z.pos > 0 else (-top, -bottom)
         for kind in ("continuation", "reversal"):
-            s = Setup(self.next_id, kind, z.pos, B, T, n, dir=z.pos, orders=[None] * len(self.fibs))
+            s = Setup(self.next_id, kind, z.pos, B, T, n, dir=z.pos, zone=z, orders=[None] * len(self.fibs))
             self.next_id += 1
             if T <= B or not z.active:
                 self.done(s, n, "BAD_GEOMETRY" if T <= B else "BROKEN_AT_CREATION")

@@ -1,8 +1,9 @@
 // BPR v11 Strategy: the owner's written rules, REVERSAL and CONTINUATION, on the BPR of ICT Concepts [LuxAlgo].
 //
-// The FVG / BPR detection is a port of "ICT Concepts [LuxAlgo]" (c) LuxAlgo, licensed CC BY-NC-SA 4.0
-// (https://creativecommons.org/licenses/by-nc-sa/4.0/); this file is shared under the same licence, non-commercial use.
-// Pine cannot read the boxes of another indicator, so the BPR is calculated here with LuxAlgo's rules: Options FVG, Length 5.
+// The BPRs are drawn by the original FVG / BPR code of "ICT Concepts [LuxAlgo]", (c) LuxAlgo, licensed CC BY-NC-SA 4.0
+// (https://creativecommons.org/licenses/by-nc-sa/4.0/), copied here because Pine cannot read another indicator's boxes.
+// This file is shared under the same licence, for non-commercial use. The strategy has no BPR detection of its own: it
+// trades only the boxes that this code draws. Changes to the copy are marked "added".
 //
 // Simulation only: no alerts, no broker connection. No edge is claimed: on 4H these rules lost money (EXP015).
 // The same logic as qe/strategies/bpr_v11.py. Closed bars only; nothing before the start date is used.
@@ -15,12 +16,36 @@
 //@version=6
 strategy("BPR v11 Strategy (LuxAlgo BPR, OANDA)", "BPR v11", overlay = true, pyramiding = 100, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = false, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
 
+//-----------------------------------------------------------------------------{
+// ICT Concepts [LuxAlgo]: settings of the BPR (same names and order as in the indicator)
+o          = 'Options'
+sp2        = '              '
+i_mode     = input.string(         'Historical'   , title = 'Mode'                   , options =['Present', 'Historical']                                              ) // default changed: a backtest needs all candles
+len        = input.int   (             5          , title = '     Length   ' +sp2    ,   group = 'Market Structures', inline = 'MS'       , minval = 3, maxval =  10   )
+
+perc_Body  = 0.36 // input.int(   36, minval=1, maxval=36) / 100
+bxBack     = 10   // input.int(   10, minval=0, maxval=10)
+
+//FVG
+shwFVG     = input.bool  (           true         , title = 'Show FVGs'              ,   group = 'Fair Value Gaps'                                                     )
+i_BPR      = input.bool  (           true         , title = 'Balance Price Range'    ,   group = 'Fair Value Gaps'                                                     ) // default changed, as on the owner's chart
+i_FVG      = input.string(           'FVG'        , title = o                        ,   group = 'Fair Value Gaps'  , options=['FVG', 'IFVG']
+           ,                                                                           tooltip = 'Fair Value Gaps\nor\nImplied Fair Value Gaps'                        )
+visBxs     = input.int   (            20          , title = '# Visible FVG\'s'       ,   group = 'Fair Value Gaps'
+           ,                                       minval = 1         , maxval = 20  , tooltip = 'In the same direction'                                               )
+
+//FVG Style
+cFVGbl     = input.color (color.new(#00e676,  0), title = 'Bullish FVG  '          ,   group = 'Fair Value Gaps'  , inline = 'FVGbl'                                 )
+cFVGblBR   = input.color (color.new(#808000,  0), title = 'Break'                  ,   group = 'Fair Value Gaps'  , inline = 'FVGbl'                                 )
+cFVGbr     = input.color (color.new(#ff5252,  0), title = 'Bearish FVG '           ,   group = 'Fair Value Gaps'  , inline = 'FVGbr'                                 )
+cFVGbrBR   = input.color (color.new(#FF0000,  0), title = 'Break'                  ,   group = 'Fair Value Gaps'  , inline = 'FVGbr'                                 )
+
+//-----------------------------------------------------------------------------}
+
 string G1 = "Strategy"
 string G2 = "Orders"
 string G3 = "Chart"
 string iSetup  = input.string("Both", "Setups", options = ["Both", "Reversal", "Continuation"], group = G1)
-string iBox    = input.string("As LuxAlgo draws it", "BPR box", options = ["As LuxAlgo draws it", "Only the overlap of the 2 FVGs"], group = G1, tooltip = "Every BPR comes from two overlapping FVGs. When one FVG lies inside the other, LuxAlgo draws the box larger than the overlap.")
-int    iLen    = input.int(5, "LuxAlgo Length", minval = 3, maxval = 10, group = G1)
 bool   iBody   = input.bool(true, "Reversal: T1 / T2 / C1 / C2 bodies must stay in the box", group = G1)
 int    iGreen  = input.int(2, "Reversal: rejection candles (C1, C2)", minval = 0, group = G1)
 bool   iFvg    = input.bool(true, "Continuation: an FVG of the move is needed", group = G1)
@@ -62,7 +87,17 @@ int O_END  = 3
 int NLEV   = 4
 int TRACKED = 128
 
+// ICT Concepts [LuxAlgo]
+type FVG
+    box box
+    bool active
+    int  pos
+    int  born  = na    // added: the candle that drew the box
+    bool shown = true  // added: false once the indicator removes the box
+    bool used  = false // added: a setup was traded on it, so the box stays on the chart
+
 type Setup
+    FVG   z
     int   id
     bool  rev
     int   zd
@@ -141,21 +176,13 @@ type Stat
 
 var array<Setup> S = array.new<Setup>()
 var Stat Q = Stat.new()
-var int n      = -1
+var int bn      = -1
 var int nextId = 1
-// LuxAlgo state: the newest FVG of each side, its last bar, and the left edge of the newest BPR of each side
-var float fuTop = na
-var float fuBot = na
-var int   fuL   = na
-var int   fuN   = -1
-var float fdTop = na
-var float fdBot = na
-var int   fdL   = na
-var int   fdN   = -1
-var float fuY   = na
-var float fdY   = na
-var int   buL   = na
-var int   bdL   = na
+// candle of the newest FVG of each side (continuation rule) and the low of its middle candle (label)
+var int   fuN = -1
+var int   fdN = -1
+var float fuY = na
+var float fdY = na
 
 float EPS   = syminfo.mintick * 0.001
 bool  oanda = syminfo.prefix == "OANDA"
@@ -181,7 +208,7 @@ bool window = dayofweek(nt, NY) != dayofweek.sunday and dayofweek(nt, NY) != day
 bool entryOk = not clock or window
 
 if on
-    n += 1
+    bn += 1
     if dayofmonth(time + 7 * 3600000, NY) != dayofmonth(time[1] + 7 * 3600000, NY)
         Q.lost := 0.0
 
@@ -207,8 +234,6 @@ side(string txt, float y, bool entry, color c, string tip) =>
 drawSteps(Setup s) =>
     if iDraw and time <= iEnd
         bool sup = s.zd > 0
-        color bc = sup ? #00C853 : #FF5252
-        box.new(near(s.xF1), sup ? s.T : -s.B, bar_index, sup ? s.B : -s.T, border_color = color.new(bc, 40), bgcolor = color.new(bc, 85), text = "BPR " + name(s), text_size = size.tiny, text_color = color.gray, text_halign = text.align_left)
         mark(s.xF1, s.yF1, "1", false, color.gray)
         mark(s.xF2, s.yF2, "2", false, color.gray)
         mark(s.xT1, s.yT1, "T1", not sup, color.blue)
@@ -294,7 +319,7 @@ track(Setup s, float h, float l) =>
     true
 
 openVisit(Setup s, float l) =>
-    s.visitBar := n
+    s.visitBar := bn
     s.bOn := true
     s.bL := l
     s.bT := l
@@ -312,8 +337,10 @@ confirm(Setup s) =>
     if not s.rev
         s.xTop := s.xLo
     s.phase := LEG
-    s.conf := n
+    s.conf := bn
     s.xCf := bar_index
+    FVG z = s.z
+    z.used := true
     drawSteps(s)
     markReady(s)
     true
@@ -353,7 +380,7 @@ touch(Setup s, float h, float l, bool early, bool out) =>
         finish(s, "a touch candle's body left the box")
         go := false
     if go
-        s.ref := n
+        s.ref := bn
         s.hi1 := h
         s.phase := ZONE
         s.inVisit := true
@@ -366,7 +393,7 @@ beforeBreakout(Setup s, float o, float h, float l, float c) =>
     if l < s.B and not s.rev
         finish(s, "a wick left the box")
         go := false
-    if go and s.touches > 0 and not (was == ZONE and not s.inVisit) and n - math.max(s.visitBar, was == BRK ? s.brk : -1) > iAtBox
+    if go and s.touches > 0 and not (was == ZONE and not s.inVisit) and bn - math.max(s.visitBar, was == BRK ? s.brk : -1) > iAtBox
         finish(s, "too long at the box")
         go := false
     bool touching = l <= s.T
@@ -396,7 +423,7 @@ beforeBreakout(Setup s, float o, float h, float l, float c) =>
             s.dir    := s.zd
     else if go and was == ZONE and beyond and (s.rev ? s.rejected and s.green >= iGreen : not touching)
         s.phase  := BRK
-        s.brk    := n
+        s.brk    := bn
         s.xBk    := bar_index
         s.yBk    := s.zd * (s.rev ? l : h)
         s.closes := 1
@@ -425,7 +452,7 @@ beforeBreakout(Setup s, float o, float h, float l, float c) =>
                 s.inVisit  := false
                 s.tap      := false
                 s.rejected := true
-                s.rejBar   := n
+                s.rejBar   := bn
                 if not na(s.wick)
                     s.level := math.min(s.level, s.wick)
                     s.wick  := na
@@ -441,7 +468,7 @@ afterConfirmation(Setup s) =>
     int   d = s.dir
     float h = d > 0 ? high : -low
     float l = d > 0 ? low : -high
-    bool late   = n - s.conf > iAfter
+    bool late   = bn - s.conf > iAfter
     bool newExt = h > d * s.X
     bool broken = l < d * s.O
     if s.phase == LEG
@@ -450,7 +477,7 @@ afterConfirmation(Setup s) =>
         else
             if newExt
                 s.X := d * h
-                s.xBar := n
+                s.xBar := bn
             markReady(s)
     else if s.phase == ORD
         if newExt
@@ -458,8 +485,8 @@ afterConfirmation(Setup s) =>
             for k = 0 to NLEV - 1
                 s.st.set(k, O_NONE)
             s.X := d * h
-            s.xBar := n
-            s.moved := n
+            s.xBar := bn
+            s.moved := bn
             s.phase := LEG
             if not late and entryOk
                 markReady(s)
@@ -491,6 +518,223 @@ closeOrder(Setup s, int k, string why, float px) =>
             s.bxG.set_right(bar_index)
     true
 
+//-----------------------------------------------------------------------------{
+// ICT Concepts [LuxAlgo]: original code from here to the closing line
+var FVG     [] bFVG_UP    = array.new<    FVG   >()
+var FVG     [] bFVG_DN    = array.new<    FVG   >()
+
+var FVG     [] bBPR_UP    = array.new<    FVG   >()
+var FVG     [] bBPR_DN    = array.new<    FVG   >()
+
+n          =                      bar_index
+per        = i_mode == 'Present' ? last_bar_index - bar_index <=  500 : true
+mx         = math.max(close , open)
+mn         = math.min(close , open)
+body       = math.abs(close - open)
+meanBody   = ta.sma  (body  ,  len)
+
+//Candles
+L_body      =
+ high - mx  < body * perc_Body and
+ mn - low   < body * perc_Body
+
+L_bodyUP    =   body > meanBody  and L_body and close > open
+L_bodyDN    =   body > meanBody  and L_body and close < open
+
+//Imbalance
+imbalanceUP = L_bodyUP[1] and (i_FVG == 'FVG' ? low  > high[2] : low  < high[2])
+imbalanceDN = L_bodyDN[1] and (i_FVG == 'FVG' ? high < low [2] : high > low [2])
+
+// added: a removed box disappears as in the indicator, unless a setup was traded on it
+drop(FVG z) =>
+    z.shown := false
+    if not z.used
+        z.box.delete()
+
+if barstate.isfirst
+    for i = 0 to visBxs -1
+        bFVG_UP.unshift(FVG.new(box(na), false))
+        bFVG_DN.unshift(FVG.new(box(na), false))
+        if i_BPR
+            bBPR_UP.unshift(FVG.new(box(na), false))
+            bBPR_DN.unshift(FVG.new(box(na), false))
+
+if imbalanceUP and per and shwFVG
+    if imbalanceUP[1]
+        bFVG_UP.get(0).box.set_lefttop    (n -2, low    )
+        bFVG_UP.get(0).box.set_rightbottom(n +8, high[2])
+    else
+        bFVG_UP.unshift(FVG.new(
+          box.new(
+           n -2
+         ,    i_FVG == 'FVG' ? low : high[2]
+         , n, i_FVG == 'FVG' ? high[2] : low
+         , bgcolor     = i_BPR ? color(na) : color.new(cFVGbl, 90)
+         , border_color= i_BPR ? color(na) : color.new(cFVGbl, 65)
+         , text_color  = i_BPR ? color(na) : color.new(cFVGbl, 65)
+         , text_size=size.small
+         , text=i_FVG
+         )
+         , true)
+         )
+        bFVG_UP.pop().box.delete()
+
+if imbalanceDN and per and shwFVG
+    if imbalanceDN[1]
+        bFVG_DN.get(0).box.set_lefttop    (n -2, low[2])
+        bFVG_DN.get(0).box.set_rightbottom(n +8, high  )
+    else
+        bFVG_DN.unshift(FVG.new(
+         box.new(
+           n -2
+         ,    i_FVG == 'FVG' ? low[2] : high
+         , n, i_FVG == 'FVG' ? high   : low[2]
+         , bgcolor     = i_BPR ? color(na) : color.new(cFVGbr, 90)
+         , border_color= i_BPR ? color(na) : color.new(cFVGbr, 65)
+         , text_color  = i_BPR ? color(na) : color.new(cFVGbr, 65)
+         , text_size=size.small
+         , text=i_FVG
+         )
+         , true)
+         )
+        bFVG_DN.pop().box.delete()
+
+//Balance Price Range (overlap of 2 latest FVG bull/bear)
+if i_BPR and bFVG_UP.size() > 0 and bFVG_DN.size() > 0
+    bxUP    = bFVG_UP.get(0)
+    bxDN    = bFVG_DN.get(0)
+    bxUPbtm = bxUP.box.get_bottom()
+    bxDNbtm = bxDN.box.get_bottom()
+    bxUPtop = bxUP.box.get_top()
+    bxDNtop = bxDN.box.get_top()
+    left    = math.min(bxUP.box.get_left (), bxDN.box.get_left ())
+    right   = math.max(bxUP.box.get_right(), bxDN.box.get_right())
+    //
+    if bxUPbtm < bxDNtop and
+       bxDNbtm < bxUPbtm
+        if left == bBPR_UP.get(0).box.get_left()
+            if  bBPR_UP.get(0).active
+                bBPR_UP.get(0).box.set_right(right)
+        else
+            bBPR_UP.unshift(FVG.new(
+             box.new(
+              left, bxDNtop, right, bxUPbtm
+              , bgcolor     = i_BPR ? color.new(cFVGbl, 90) : color(na)
+              , border_color= i_BPR ? color.new(cFVGbl, 65) : color(na)
+              , text_color  = i_BPR ? color.new(cFVGbl, 65) : color(na)
+              , text_size=size.small
+              , text= 'BPR'
+              )
+              , true
+              , close > bxUPbtm ? 1 : close < bxDNtop ? -1 : 0
+              , n // added
+              )
+             )
+            drop(bBPR_UP.pop())
+    //
+    if bxDNbtm < bxUPtop and
+       bxUPbtm < bxDNbtm
+        if left == bBPR_DN.get(0).box.get_left()
+            if  bBPR_DN.get(0).active
+                bBPR_DN.get(0).box.set_right(right)
+        else
+            bBPR_DN.unshift(FVG.new(
+             box.new(
+              left, bxUPtop, right, bxDNbtm
+              , bgcolor     = i_BPR ? color.new(cFVGbr, 90) : color(na)
+              , border_color= i_BPR ? color.new(cFVGbr, 65) : color(na)
+              , text_color  = i_BPR ? color.new(cFVGbr, 65) : color(na)
+              , text_size=size.small
+              , text= 'BPR'
+              )
+              , true
+              , close > bxDNbtm ? 1 : close < bxUPtop ? -1 : 0
+              , n // added
+              )
+             )
+            drop(bBPR_DN.pop())
+
+//FVG's breaks
+for i = 0 to math.min(bxBack, bFVG_UP.size() -1)
+    getUPi = bFVG_UP.get(i)
+    if getUPi.active
+        getUPi.box.set_right(bar_index +8)
+        if low  < getUPi.box.get_top() and not i_BPR
+            getUPi.box.set_border_style(line.style_dashed)
+        if low  < getUPi.box.get_bottom()
+            if not i_BPR
+                getUPi.box.set_bgcolor(color.new(cFVGblBR, 95))
+                getUPi.box.set_border_style(line.style_dotted)
+            getUPi.box.set_right(bar_index)
+            getUPi.active := false
+
+for i = 0 to math.min(bxBack, bFVG_DN.size() -1)
+    getDNi = bFVG_DN.get(i)
+    if getDNi.active
+        getDNi.box.set_right(bar_index +8)
+        if high > getDNi.box.get_bottom() and not i_BPR
+            getDNi.box.set_border_style(line.style_dashed)
+        if high > getDNi.box.get_top()
+            if not i_BPR
+                getDNi.box.set_bgcolor(color.new(cFVGbrBR, 95))
+                getDNi.box.set_border_style(line.style_dotted)
+            getDNi.box.set_right(bar_index)
+            getDNi.active := false
+
+if i_BPR
+    for i = 0 to math.min(bxBack, bBPR_UP.size() -1)
+        getUPi = bBPR_UP.get(i)
+        if getUPi.active
+            getUPi.box.set_right(bar_index +8)
+            switch getUPi.pos
+                -1 =>
+                    if high > getUPi.box.get_bottom()
+                        getUPi.box.set_border_style(line.style_dashed)
+                    if high > getUPi.box.get_top   ()
+                        getUPi.box.set_bgcolor(color.new(cFVGblBR, 95))
+                        getUPi.box.set_border_style(line.style_dotted)
+                        getUPi.box.set_right(bar_index)
+                        getUPi.active := false
+                1 =>
+                    if low  < getUPi.box.get_top   ()
+                        getUPi.box.set_border_style(line.style_dashed)
+                    if low  < getUPi.box.get_bottom()
+                        getUPi.box.set_bgcolor(color.new(cFVGblBR, 95))
+                        getUPi.box.set_border_style(line.style_dotted)
+                        getUPi.box.set_right(bar_index)
+                        getUPi.active := false
+
+    for i = 0 to math.min(bxBack, bBPR_DN.size() -1)
+        getDNi = bBPR_DN.get(i)
+        if getDNi.active
+            getDNi.box.set_right(bar_index +8)
+            switch getDNi.pos
+                -1 =>
+                    if high > getDNi.box.get_bottom()
+                        getDNi.box.set_border_style(line.style_dashed)
+                    if high > getDNi.box.get_top   ()
+                        getDNi.box.set_bgcolor(color.new(cFVGbrBR, 95))
+                        getDNi.box.set_border_style(line.style_dotted)
+                        getDNi.box.set_right(bar_index)
+                        getDNi.active := false
+                1 =>
+                    if low  < getDNi.box.get_top   ()
+                        getDNi.box.set_border_style(line.style_dashed)
+                    if low  < getDNi.box.get_bottom()
+                        getDNi.box.set_bgcolor(color.new(cFVGbrBR, 95))
+                        getDNi.box.set_border_style(line.style_dotted)
+                        getDNi.box.set_right(bar_index)
+                        getDNi.active := false
+
+//-----------------------------------------------------------------------------}
+
+if imbalanceUP
+    fuN := bn
+    fuY := low[1]
+if imbalanceDN
+    fdN := bn
+    fdY := low[1]
+
 if on
     // ---- orders: exits of entries filled on an earlier candle (stop first), then fills of limits placed earlier
     for s in S
@@ -511,7 +755,7 @@ if on
                     if s.st.get(k) == O_PEND and (d > 0 ? low <= s.P.get(k) + EPS : high >= s.P.get(k) - EPS)
                         float p = s.P.get(k)
                         s.st.set(k, O_OPEN)
-                        s.fb.set(k, n)
+                        s.fb.set(k, bn)
                         s.ft.set(k, time)
                         s.phase := FILL
                         Q.entries += 1
@@ -531,29 +775,11 @@ if on
                 maybeClosed(s)
         s.busy := s.phase == ORD or s.phase == FILL
 
-    // ---- ICT Concepts [LuxAlgo]: displacement candle (body > average body, wicks < 36 % of it), FVG
-    float sumB = 0.0
-    if n >= iLen
-        for j = 1 to iLen
-            sumB += math.abs(close[j] - open[j])
-    float b1  = math.abs(close[1] - open[1])
-    bool  big = n >= iLen and b1 > sumB / iLen and high[1] - math.max(close[1], open[1]) < b1 * 0.36 and math.min(close[1], open[1]) - low[1] < b1 * 0.36
-    if big and close[1] > open[1] and low > high[2]
-        fuTop := low
-        fuBot := high[2]
-        fuL   := n - 2
-        fuN   := n
-        fuY   := low[1]
-    if big and close[1] < open[1] and high < low[2]
-        fdTop := low[2]
-        fdBot := high
-        fdL   := n - 2
-        fdN   := n
-        fdY   := low[1]
-
     // ---- existing setups, oldest first
     for s in S
-        if s.phase == WAIT or s.phase == ZONE or s.phase == BRK
+        if s.phase <= BRK and not s.z.shown
+            finish(s, "the indicator no longer draws this BPR")
+        else if s.phase == WAIT or s.phase == ZONE or s.phase == BRK
             float fl = s.zd > 0 ? low : -high
             if s.phase != WAIT or fl <= s.T
                 beforeBreakout(s, s.zd * open, s.zd > 0 ? high : -low, fl, s.zd * close)
@@ -564,24 +790,17 @@ if on
             if S.get(i).phase == DONE
                 S.remove(i)
 
-    // ---- new BPRs: the newest bullish and the newest bearish FVG overlap
-    if not na(fuTop) and not na(fdTop)
-        int left = math.min(fuL, fdL)
+    // ---- the BPRs that the indicator code has just drawn: two setups each, continuation and reversal
+    if i_BPR
         for up = 0 to 1
-            float bot = up == 0 ? fuBot : fdBot
-            float top = up == 0 ? fdTop : fuTop
-            bool  ov  = up == 0 ? (fuBot < fdTop and fdBot < fuBot) : (fdBot < fuTop and fuBot < fdBot)
-            int   lst = up == 0 ? buL : bdL
-            if ov and (na(lst) or lst != left)
-                if up == 0
-                    buL := left
-                else
-                    bdL := left
-                int  pos  = close > bot ? 1 : -1
-                bool dead = pos == 1 ? low < bot : high > top
-                if iBox != "As LuxAlgo draws it"
-                    bot := math.max(fuBot, fdBot)
-                    top := math.min(fuTop, fdTop)
+            FVG z = up == 0 ? bBPR_UP.get(0) : bBPR_DN.get(0)
+            if z.born == n
+                int  pos  = z.pos
+                bool dead = not z.active or pos == 0
+                float bot = z.box.get_bottom()
+                float top = z.box.get_top()
+                int  xu   = bFVG_UP.get(0).box.get_left() + 1
+                int  xd   = bFVG_DN.get(0).box.get_left() + 1
                 for kind = 0 to 1
                     int id = nextId
                     nextId += 1
@@ -593,7 +812,7 @@ if on
                             int best = -1
                             int age  = 0
                             for [i, x] in S
-                                if x.created < n and (x.phase == WAIT or (x.phase == ZONE and not x.inVisit))
+                                if x.created < bn and (x.phase == WAIT or (x.phase == ZONE and not x.inVisit))
                                     int a = math.max(x.created, x.visitBar, x.rejBar)
                                     if best < 0 or a < age
                                         best := i
@@ -602,7 +821,7 @@ if on
                                 S.remove(best)
                                 room := true
                         if room
-                            Setup s = Setup.new(id = id, rev = kind == 1, zd = pos, B = pos > 0 ? bot : -top, T = pos > 0 ? top : -bot, created = n, xF1 = bar_index - (n - math.min(fuL, fdL)) + 1, xF2 = bar_index - (n - math.max(fuL, fdL)) + 1, yF1 = fuL < fdL ? fuY : fdY, yF2 = fuL < fdL ? fdY : fuY)
+                            Setup s = Setup.new(z = z, id = id, rev = kind == 1, zd = pos, B = pos > 0 ? bot : -top, T = pos > 0 ? top : -bot, created = bn, xF1 = math.min(xu, xd), xF2 = math.max(xu, xd), yF1 = xu < xd ? fuY : fdY, yF2 = xu < xd ? fdY : fuY)
                             s.dir := pos
                             s.st := array.new<int>(NLEV, O_NONE)
                             s.P  := array.new<float>(NLEV, 0.0)
@@ -621,7 +840,7 @@ if on
         for s in S
             if s.phase == LEG and s.ready
                 int  d   = s.dir
-                bool own = s.moved == n
+                bool own = s.moved == bn
                 bool dup = false
                 int  planned = 0
                 for x in S
@@ -630,7 +849,7 @@ if on
                             for k = 0 to NLEV - 1
                                 if x.st.get(k) == O_PEND or x.st.get(k) == O_OPEN
                                     planned += 1
-                        if x.dir == d and math.abs(x.O - s.O) < syminfo.mintick / 2 and (x.phase == ORD or x.phase == FILL or (x.phase == LEG and ((x.ready and x.moved == n) or x.busy)))
+                        if x.dir == d and math.abs(x.O - s.O) < syminfo.mintick / 2 and (x.phase == ORD or x.phase == FILL or (x.phase == LEG and ((x.ready and x.moved == bn) or x.busy)))
                             dup := true
                 float L = d * (s.X - s.O)
                 if dup
@@ -649,7 +868,7 @@ if on
                                 s.st.set(k, O_PEND)
                                 s.P.set(k, rt(p))
                         if placed == 0
-                            if n != s.conf and n != s.xBar
+                            if bn != s.conf and bn != s.xBar
                                 finish(s, "price already passed every entry")
                         else
                             s.SL := rt(stop)
@@ -683,5 +902,5 @@ if on
 
 var table tb = table.new(position.bottom_right, 1, 1, bgcolor = color.new(color.black, 15))
 if barstate.islast or barstate.islastconfirmedhistory
-    string txt = not oanda ? "NO TRADES: this is not an OANDA chart. Open OANDA:" + syminfo.ticker : "BPR v11 on OANDA, LuxAlgo BPR\nSetups traded " + str.tostring(Q.setups) + ", entries " + str.tostring(Q.entries) + "\nTP " + str.tostring(Q.tp) + "   SL " + str.tostring(Q.sl) + (Q.tm > 0 ? "   time " + str.tostring(Q.tm) : "") + "\nResult " + str.tostring(Q.r, "+0.0;-0.0") + "R after estimated costs" + (time > iEnd ? "\nNo new orders after " + str.format_time(iEnd, "yyyy-MM-dd", "UTC") + " (see Settings)" : "")
+    string txt = not oanda ? "NO TRADES: this is not an OANDA chart. Open OANDA:" + syminfo.ticker : "BPR v11 on OANDA, BPR drawn by ICT Concepts [LuxAlgo]\nSetups traded " + str.tostring(Q.setups) + ", entries " + str.tostring(Q.entries) + "\nTP " + str.tostring(Q.tp) + "   SL " + str.tostring(Q.sl) + (Q.tm > 0 ? "   time " + str.tostring(Q.tm) : "") + "\nResult " + str.tostring(Q.r, "+0.0;-0.0") + "R after estimated costs" + (time > iEnd ? "\nNo new orders after " + str.format_time(iEnd, "yyyy-MM-dd", "UTC") + " (see Settings)" : "")
     table.cell(tb, 0, 0, txt, text_color = oanda ? color.white : color.orange, text_size = size.small, text_halign = text.align_left)
