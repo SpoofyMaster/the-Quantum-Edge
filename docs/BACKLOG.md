@@ -208,3 +208,4 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
 - [?] U-29 Owner: how the entry at about 80 %, the stop at about 107 % and the target at about -19 % of the silver example are
   chosen (EXP016: as fixed levels they lose).
 - [ ] U-30 Owner watches pine/bpr_v11_strategy.pine and sends corrections by setup number; test each as a rule on all seven pairs
+- [?] U-31 Owner: open the locked period (2025-07-01 to 2025-12-01) for the 50 % entry on ten pairs, or keep it for the final test
