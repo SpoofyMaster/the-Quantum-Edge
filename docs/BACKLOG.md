@@ -206,5 +206,5 @@ Legend: `[ ]` open · `[x]` done · `[!]` blocked (reason) · `[?]` needs user d
 - [?] U-28 Owner: v11 finds 52 of their 262 trades. Decide which wins where the trades break the written rules: retests of a
   box that the body rule had ruled out (44 trades), and stops tighter than 100 % (reward:risk above 2.45 in 254 trades).
 - [?] U-29 Owner: how the entry at about 80 %, the stop at about 107 % and the target at about -19 % of the silver example are
-- [ ] U-30 Owner watches pine/bpr_v11_strategy.pine and sends corrections by setup number; test each as a rule on all seven pairs
   chosen (EXP016: as fixed levels they lose).
+- [ ] U-30 Owner watches pine/bpr_v11_strategy.pine and sends corrections by setup number; test each as a rule on all seven pairs
