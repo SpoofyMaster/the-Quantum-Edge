@@ -1,0 +1,687 @@
+// BPR v11 Strategy: the owner's written rules, REVERSAL and CONTINUATION, on the BPR of ICT Concepts [LuxAlgo].
+//
+// The FVG / BPR detection is a port of "ICT Concepts [LuxAlgo]" (c) LuxAlgo, licensed CC BY-NC-SA 4.0
+// (https://creativecommons.org/licenses/by-nc-sa/4.0/); this file is shared under the same licence, non-commercial use.
+// Pine cannot read the boxes of another indicator, so the BPR is calculated here with LuxAlgo's rules: Options FVG, Length 5.
+//
+// Simulation only: no alerts, no broker connection. No edge is claimed: on 4H these rules lost money (EXP015).
+// The same logic as qe/strategies/bpr_v11.py. Closed bars only; nothing before the start date is used.
+//
+// Box tapped from above (from below everything is mirrored):
+//   T1 / T2       candles that touch the box; their bodies must not close below it
+//   Reversal      at least 2 green candles C1, C2, then 2 closes below the deepest T1 / T2 wick -> SELL
+//   Continuation  a rejection, then 2 closes above the last touch candle's high, with an FVG of the move -> BUY
+//   Orders        limits on the Fibonacci of the leg, moved at every new extreme; stop 100 % + 10 ticks; target 0 %
+//@version=6
+strategy("BPR v11 Strategy (LuxAlgo BPR, OANDA)", "BPR v11", overlay = true, pyramiding = 100, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = false, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+
+string G1 = "Strategy"
+string G2 = "Orders"
+string G3 = "Chart"
+string iSetup  = input.string("Both", "Setups", options = ["Both", "Reversal", "Continuation"], group = G1)
+string iBox    = input.string("As LuxAlgo draws it", "BPR box", options = ["As LuxAlgo draws it", "Only the overlap of the 2 FVGs"], group = G1, tooltip = "Every BPR comes from two overlapping FVGs. When one FVG lies inside the other, LuxAlgo draws the box larger than the overlap.")
+int    iLen    = input.int(5, "LuxAlgo Length", minval = 3, maxval = 10, group = G1)
+bool   iBody   = input.bool(true, "Reversal: T1 / T2 / C1 / C2 bodies must stay in the box", group = G1)
+int    iGreen  = input.int(2, "Reversal: rejection candles (C1, C2)", minval = 0, group = G1)
+bool   iFvg    = input.bool(true, "Continuation: an FVG of the move is needed", group = G1)
+int    iTouch  = input.int(2, "Touches allowed (T1, T2)", minval = 1, group = G1)
+int    iCloses = input.int(2, "Closes beyond the level", minval = 1, group = G1)
+int    iAtBox  = input.int(240, "Candles at the box, maximum", minval = 1, group = G1)
+int    iAfter  = input.int(60, "Candles for the orders after the confirmation", minval = 1, group = G1)
+float  iF1     = input.float(50.0, "Entry 1 % (0 = off)", minval = 0, group = G2)
+float  iF2     = input.float(61.8, "Entry 2 % (0 = off)", minval = 0, group = G2)
+float  iF3     = input.float(71.0, "Entry 3 % (0 = off)", minval = 0, group = G2)
+float  iF4     = input.float(0.0, "Entry 4 % (0 = off; 79 as on your silver chart)", minval = 0, group = G2)
+float  iStopF  = input.float(100.0, "Stop %", group = G2)
+int    iBuf    = input.int(10, "Stop buffer, ticks", minval = 0, group = G2)
+float  iTgtF   = input.float(0.0, "Target % (negative = beyond the last high / low)", group = G2)
+float  iRisk   = input.float(0.20, "Risk per setup, % equity", minval = 0.01, maxval = 0.20, group = G2)
+float  iDay    = input.float(1.00, "Planned daily loss, %", minval = 0.20, maxval = 1.00, group = G2)
+int    iMax    = input.int(5, "Setups at the same time", minval = 1, maxval = 10, group = G2)
+float  iCost   = input.float(-1.0, "Round-trip cost in price (-1 = built-in estimate)", group = G2, tooltip = "Spread + commission + slippage. Used for the 30 % cost rule and for the R in the table. The built-in values are estimates.")
+string iClock  = input.string("Auto", "Session, 16:44 and 120 minute rules", options = ["Auto", "On", "Off"], group = G2, tooltip = "Auto: on for charts of 30 minutes or less. A 4H candle is longer than 120 minutes.")
+string iSend   = input.string("Both", "Orders sent to the Strategy Tester", options = ["Both", "Long only", "Short only"], group = G2, tooltip = "The tester holds one net position: with Both, a buy closes an open sell. The table and the drawings count every trade.")
+int    iStart  = input.time(timestamp("01 Jan 2020 00:00 +0000"), "Start", group = G2)
+int    iEnd    = input.time(timestamp("30 Jun 2025 23:59 +0000"), "Last candle for new orders", group = G2, tooltip = "The project keeps the time after June 2025 for its final test. TradingView shows only the newest 500 labels: choose an earlier date, or use Replay, to see older setups.")
+bool   iDraw   = input.bool(true, "Draw the setups that reach their orders", group = G3)
+bool   iWhy    = input.bool(false, "Also mark the setups that end without orders, with the reason", group = G3)
+
+// phases
+int WAIT = 0
+int ZONE = 1
+int BRK  = 2
+int LEG  = 3
+int ORD  = 4
+int FILL = 5
+int DONE = 6
+// order states
+int O_NONE = 0
+int O_PEND = 1
+int O_OPEN = 2
+int O_END  = 3
+int NLEV   = 4
+int TRACKED = 128
+
+type Setup
+    int   id
+    bool  rev
+    int   zd
+    float B
+    float T
+    int   created
+    int   xF1
+    int   xF2
+    int   phase = 0
+    int   dir = 0
+    int   touches = 0
+    bool  inVisit = false
+    bool  tap = false
+    int   visitBar = -1
+    bool  rejected = false
+    int   rejBar = -1
+    int   green = 0
+    int   ref = -1
+    float hi1 = 0.0
+    float level = 0.0
+    float wick = na
+    float lo = 0.0
+    float hi = 0.0
+    float top = 0.0
+    float bot = 0.0
+    bool  bOn = false
+    float bL = 0.0
+    float bT = 0.0
+    float bB = 0.0
+    int   closes = 0
+    int   brk = -1
+    int   conf = -1
+    float O = 0.0
+    float X = 0.0
+    int   xBar = -1
+    int   moved = -1
+    bool  ready = false
+    bool  busy = false
+    bool  filled = false
+    float SL = 0.0
+    float TP = 0.0
+    array<int>   st
+    array<float> P
+    array<int>   fb
+    array<int>   ft
+    // drawing: bar_index of each step
+    int   xT1 = na
+    int   xT2 = na
+    int   xC1 = na
+    int   xC2 = na
+    int   xBk = na
+    int   xLo = na
+    int   xTop = na
+    int   xBT = na
+    int   xCf = na
+    float yF1 = na
+    float yF2 = na
+    float yC1 = na
+    float yC2 = na
+    float yBk = na
+    float yT1 = na
+    float yT2 = na
+    array<line>  ln
+    array<label> lb
+    box   bxR
+    box   bxG
+
+type Stat
+    int   entries = 0
+    int   tp = 0
+    int   sl = 0
+    int   tm = 0
+    float r = 0.0
+    float lost = 0.0
+    int   setups = 0
+
+var array<Setup> S = array.new<Setup>()
+var Stat Q = Stat.new()
+var int n      = -1
+var int nextId = 1
+// LuxAlgo state: the newest FVG of each side, its last bar, and the left edge of the newest BPR of each side
+var float fuTop = na
+var float fuBot = na
+var int   fuL   = na
+var int   fuN   = -1
+var float fdTop = na
+var float fdBot = na
+var int   fdL   = na
+var int   fdN   = -1
+var float fuY   = na
+var float fdY   = na
+var int   buL   = na
+var int   bdL   = na
+
+float EPS   = syminfo.mintick * 0.001
+bool  oanda = syminfo.prefix == "OANDA"
+bool  on    = oanda and time >= iStart
+bool  clock = iClock == "On" or (iClock == "Auto" and timeframe.in_seconds() <= 1800)
+int   nLev  = (iF1 > 0 ? 1 : 0) + (iF2 > 0 ? 1 : 0) + (iF3 > 0 ? 1 : 0) + (iF4 > 0 ? 1 : 0)
+float share = iRisk / math.max(nLev, 1)
+float usual = switch syminfo.ticker
+    "USDJPY" => 0.0177
+    "GBPAUD" => 0.00030
+    "NZDUSD" => 0.00014
+    "GBPJPY" => 0.026
+    "AUDUSD" => 0.00012
+    "USDCHF" => 0.00014
+    "USDCAD" => 0.00015
+    => 0.0
+float cost  = iCost >= 0 ? iCost : usual
+string NY = "America/New_York"
+
+// the next candle's open decides whether an order may be placed
+int  nt = time_close
+bool window = dayofweek(nt, NY) != dayofweek.sunday and dayofweek(nt, NY) != dayofweek.saturday and hour(nt, "Europe/London") >= 8 and hour(nt, NY) * 60 + minute(nt, NY) < 14 * 60 + 45
+bool entryOk = not clock or window
+
+if on
+    n += 1
+    if dayofmonth(time + 7 * 3600000, NY) != dayofmonth(time[1] + 7 * 3600000, NY)
+        Q.lost := 0.0
+
+rt(float x) => math.round(x / syminfo.mintick) * syminfo.mintick
+fibOf(int k) => k == 0 ? iF1 : k == 1 ? iF2 : k == 2 ? iF3 : iF4
+name(Setup s) => (s.rev ? "R" : "C") + str.tostring(s.id)
+oid(Setup s, int k) => name(s) + "-" + str.tostring(k + 1)
+sendDir(int d) => iSend == "Both" or (iSend == "Long only" ? d > 0 : d < 0)
+has(Setup s, int v) => s.st.includes(v)
+flatAt(int t) =>
+    int cut = timestamp(NY, year(t, NY), month(t, NY), dayofmonth(t, NY), 16, 44)
+    t <= cut ? cut : cut + 86400000
+due(int filledAt, int now) => clock and (now - filledAt >= 7200000 or now >= flatAt(filledAt))
+
+near(int x) => math.max(x, bar_index - 9000)
+mark(int x, float y, string txt, bool above, color c) =>
+    label.new(near(x), y, txt, style = above ? label.style_label_down : label.style_label_up, color = color.new(c, 15), textcolor = color.white, size = size.tiny)
+// entries sit left of their candle and exits right of it; the details are in the tooltip
+side(string txt, float y, bool entry, color c, string tip) =>
+    label.new(bar_index, y, txt, style = entry ? label.style_label_right : label.style_label_left, color = color.new(c, 15), textcolor = color.white, size = size.tiny, tooltip = tip)
+
+// ------------------------------------------------------------------------------------------------------ drawings
+drawSteps(Setup s) =>
+    if iDraw and time <= iEnd
+        bool sup = s.zd > 0
+        color bc = sup ? #00C853 : #FF5252
+        box.new(near(s.xF1), sup ? s.T : -s.B, bar_index, sup ? s.B : -s.T, border_color = color.new(bc, 40), bgcolor = color.new(bc, 85), text = "BPR " + name(s), text_size = size.tiny, text_color = color.gray, text_halign = text.align_left)
+        mark(s.xF1, s.yF1, "1", false, color.gray)
+        mark(s.xF2, s.yF2, "2", false, color.gray)
+        mark(s.xT1, s.yT1, "T1", not sup, color.blue)
+        if not na(s.xT2)
+            mark(s.xT2, s.yT2, "T2", not sup, color.blue)
+        if s.rev and not na(s.xC1)
+            mark(s.xC1, s.yC1, "C1", sup, color.teal)
+        if s.rev and not na(s.xC2)
+            mark(s.xC2, s.yC2, "C2", sup, color.teal)
+        float lv = s.zd * (s.rev ? s.level : s.hi1)
+        line.new(near(s.rev ? s.xT1 : s.xLo), lv, bar_index, lv, color = color.orange, style = line.style_dotted, width = 2)
+        bool up = s.dir > 0
+        mark(s.xBk, s.yBk, "BREAKOUT", up, color.purple)
+        mark(bar_index, up ? high : low, name(s) + (up ? " BUY" : " SELL") + (s.rev ? " reversal" : " continuation"), up, up ? color.teal : color.maroon)
+    true
+
+drawFib(Setup s) =>
+    if iDraw
+        while s.ln.size() > 0
+            s.ln.pop().delete()
+        while s.lb.size() > 0
+            s.lb.pop().delete()
+        int x1 = near(na(s.xTop) ? s.xBk : s.xTop)
+        for k = -2 to NLEV - 1
+            float f = k == -2 ? 100.0 : k == -1 ? 0.0 : fibOf(k)
+            if k < 0 or f > 0
+                float y = s.X - f / 100 * (s.X - s.O)
+                s.ln.push(line.new(x1, y, bar_index + 1, y, color = k < 0 ? color.gray : #2962FF))
+                s.lb.push(label.new(bar_index + 1, y, str.tostring(f) + "%", style = label.style_label_left, color = color.new(color.white, 100), textcolor = k < 0 ? color.gray : #2962FF, size = size.tiny))
+    true
+
+finish(Setup s, string why) =>
+    s.phase := DONE
+    if iDraw and s.conf >= 0 and time <= iEnd
+        if not s.filled
+            while s.ln.size() > 0
+                s.ln.pop().delete()
+            while s.lb.size() > 0
+                s.lb.pop().delete()
+            mark(bar_index, s.dir > 0 ? high : low, name(s) + " not filled: " + why, s.dir > 0, color.gray)
+    else if iWhy and s.touches > 0 and s.conf < 0 and time <= iEnd
+        mark(bar_index, s.zd > 0 ? high : low, name(s) + " no trade: " + why, s.zd > 0, color.gray)
+    true
+
+cancelPend(Setup s) =>
+    for k = 0 to NLEV - 1
+        if s.st.get(k) == O_PEND
+            s.st.set(k, O_END)
+            strategy.cancel(oid(s, k))
+    true
+
+maybeClosed(Setup s) =>
+    if s.phase == FILL and not has(s, O_PEND) and not has(s, O_OPEN)
+        finish(s, "")
+    true
+
+// ------------------------------------------------- before the breakout: prices in the frame "tapped from above"
+track(Setup s, float h, float l) =>
+    if l < s.lo
+        s.lo := l
+        s.hi := h
+        s.xLo := bar_index
+    else
+        s.hi := math.max(s.hi, h)
+    if s.bOn
+        if l < s.bL
+            s.bL := l
+            s.bT := l
+            s.bB := l
+            s.xBT := bar_index
+        else if h > s.bT
+            s.bT := h
+            s.bB := l
+            s.xBT := bar_index
+        else
+            s.bB := math.min(s.bB, l)
+    if h > s.top
+        s.top := h
+        s.bot := l
+        s.xTop := bar_index
+    else
+        s.bot := math.min(s.bot, l)
+    true
+
+openVisit(Setup s, float l) =>
+    s.visitBar := n
+    s.bOn := true
+    s.bL := l
+    s.bT := l
+    s.bB := l
+    s.xBT := bar_index
+    true
+
+markReady(Setup s) =>
+    s.ready := s.rev or not iFvg or (s.dir > 0 ? fuN : fdN) > s.ref
+    true
+
+confirm(Setup s) =>
+    s.O := s.zd * (s.rev ? s.top : s.lo)
+    s.X := s.zd * (s.rev ? s.bot : s.hi)
+    if not s.rev
+        s.xTop := s.xLo
+    s.phase := LEG
+    s.conf := n
+    s.xCf := bar_index
+    drawSteps(s)
+    markReady(s)
+    true
+
+touch(Setup s, float h, float l, bool early, bool out) =>
+    bool go = true
+    if s.inVisit
+        track(s, h, l)
+    else if s.rev and (s.touches >= iTouch or early)
+        track(s, h, l)
+        openVisit(s, l)
+        s.tap := early and s.touches < iTouch
+    else
+        s.touches += 1
+        if s.touches > iTouch
+            finish(s, "more than " + str.tostring(iTouch) + " touches")
+            go := false
+        else
+            if s.touches == 1
+                s.level := l
+                s.top := h
+                s.bot := l
+                s.xTop := bar_index
+                s.xT1 := bar_index
+                s.yT1 := s.zd * l
+            else
+                s.wick := l
+                track(s, h, l)
+                s.xT2 := bar_index
+                s.yT2 := s.zd * l
+            s.lo := l
+            s.hi := h
+            s.xLo := bar_index
+            openVisit(s, l)
+            s.tap := true
+    if go and s.rev and iBody and s.tap and out
+        finish(s, "a touch candle's body left the box")
+        go := false
+    if go
+        s.ref := n
+        s.hi1 := h
+        s.phase := ZONE
+        s.inVisit := true
+    true
+
+beforeBreakout(Setup s, float o, float h, float l, float c) =>
+    int  was = s.phase
+    bool out = math.min(o, c) < s.B
+    bool go  = true
+    if l < s.B and not s.rev
+        finish(s, "a wick left the box")
+        go := false
+    if go and s.touches > 0 and not (was == ZONE and not s.inVisit) and n - math.max(s.visitBar, was == BRK ? s.brk : -1) > iAtBox
+        finish(s, "too long at the box")
+        go := false
+    bool touching = l <= s.T
+    bool beyond   = s.rev ? c < s.level : c > s.hi1
+    if go and s.rev and was == ZONE and c > o and not beyond
+        s.green += 1
+        if s.green == 1
+            s.xC1 := bar_index
+            s.yC1 := s.zd * h
+        if s.green == 2
+            s.xC2 := bar_index
+            s.yC2 := s.zd * h
+        if iBody and s.green <= iGreen and out
+            finish(s, "the body of C" + str.tostring(s.green) + " left the box")
+            go := false
+    if go and was == BRK
+        if beyond
+            s.closes += 1
+            track(s, h, l)
+            if s.closes >= iCloses
+                confirm(s)
+            s.inVisit := touching
+            go := false
+        else
+            s.phase  := ZONE
+            s.closes := 0
+            s.dir    := s.zd
+    else if go and was == ZONE and beyond and (s.rev ? s.rejected and s.green >= iGreen : not touching)
+        s.phase  := BRK
+        s.brk    := n
+        s.xBk    := bar_index
+        s.yBk    := s.zd * (s.rev ? l : h)
+        s.closes := 1
+        s.tap    := false
+        if s.rev
+            s.dir := -s.zd
+        track(s, h, l)
+        if s.rev and not s.inVisit
+            openVisit(s, l)
+        if s.closes >= iCloses
+            confirm(s)
+        s.inVisit := touching
+        go := false
+    if go
+        bool early = s.rev and iGreen > 0 and was == ZONE and beyond
+        if early
+            s.green := 0
+        if s.rev and touching and s.inVisit and c > s.T
+            touching := false
+        if touching
+            touch(s, h, l, early, out)
+        else
+            if s.phase == ZONE
+                track(s, h, l)
+            if s.inVisit
+                s.inVisit  := false
+                s.tap      := false
+                s.rejected := true
+                s.rejBar   := n
+                if not na(s.wick)
+                    s.level := math.min(s.level, s.wick)
+                    s.wick  := na
+                if s.bOn
+                    s.top  := s.bT
+                    s.bot  := s.bB
+                    s.xTop := s.xBT
+                    s.bOn  := false
+    true
+
+// ------------------------------------------------------- after the confirmation: up is always the trade's direction
+afterConfirmation(Setup s) =>
+    int   d = s.dir
+    float h = d > 0 ? high : -low
+    float l = d > 0 ? low : -high
+    bool late   = n - s.conf > iAfter
+    bool newExt = h > d * s.X
+    bool broken = l < d * s.O
+    if s.phase == LEG
+        if broken or late
+            finish(s, broken ? "price passed the 100 % level" : "60 candles over")
+        else
+            if newExt
+                s.X := d * h
+                s.xBar := n
+            markReady(s)
+    else if s.phase == ORD
+        if newExt
+            cancelPend(s)
+            for k = 0 to NLEV - 1
+                s.st.set(k, O_NONE)
+            s.X := d * h
+            s.xBar := n
+            s.moved := n
+            s.phase := LEG
+            if not late and entryOk
+                markReady(s)
+        else if broken or late or not entryOk
+            cancelPend(s)
+            finish(s, broken ? "price passed the 100 % level" : late ? "candle limit reached" : "session over")
+    else
+        if h >= d * s.TP - EPS or newExt or late or not entryOk
+            cancelPend(s)
+        maybeClosed(s)
+    true
+
+closeOrder(Setup s, int k, string why, float px) =>
+    s.st.set(k, O_END)
+    float p = s.P.get(k)
+    float r = (s.dir * (px - p) - cost) / math.abs(p - s.SL)
+    Q.lost -= r * share
+    Q.r += r / nLev
+    if why == "TP"
+        Q.tp += 1
+    else if why == "SL"
+        Q.sl += 1
+    else
+        Q.tm += 1
+    if iDraw
+        side(why + " " + str.tostring(r, "+0.0;-0.0") + "R", px, false, why == "SL" ? color.red : why == "TP" ? color.green : color.gray, oid(s, k) + " closed at " + str.tostring(px, format.mintick))
+        if not na(s.bxR)
+            s.bxR.set_right(bar_index)
+            s.bxG.set_right(bar_index)
+    true
+
+if on
+    // ---- orders: exits of entries filled on an earlier candle (stop first), then fills of limits placed earlier
+    for s in S
+        s.ready := false
+        if s.phase == ORD or s.phase == FILL
+            int  d  = s.dir
+            bool sl = d > 0 ? low <= s.SL + EPS : high >= s.SL - EPS
+            bool tp = d > 0 ? high >= s.TP - EPS : low <= s.TP + EPS
+            for k = 0 to NLEV - 1
+                if s.st.get(k) == O_OPEN
+                    if due(s.ft.get(k), time)
+                        closeOrder(s, k, "TIME", open)
+                    else if sl or tp
+                        closeOrder(s, k, sl ? "SL" : "TP", sl ? s.SL : s.TP)
+            maybeClosed(s)
+            if s.phase != DONE
+                for k = 0 to NLEV - 1
+                    if s.st.get(k) == O_PEND and (d > 0 ? low <= s.P.get(k) + EPS : high >= s.P.get(k) - EPS)
+                        float p = s.P.get(k)
+                        s.st.set(k, O_OPEN)
+                        s.fb.set(k, n)
+                        s.ft.set(k, time)
+                        s.phase := FILL
+                        Q.entries += 1
+                        if not s.filled
+                            s.filled := true
+                            Q.setups += 1
+                            if iDraw
+                                s.bxR := box.new(bar_index, p, bar_index + 1, s.SL, border_color = color.new(color.red, 60), bgcolor = color.new(color.red, 85))
+                                s.bxG := box.new(bar_index, p, bar_index + 1, s.TP, border_color = color.new(color.green, 60), bgcolor = color.new(color.green, 85))
+                        if iDraw
+                            side(oid(s, k), p, true, d > 0 ? color.teal : color.maroon, (d > 0 ? "BUY " : "SELL ") + str.tostring(fibOf(k)) + "% at " + str.tostring(p, format.mintick) + "\nStop " + str.tostring(s.SL, format.mintick) + "\nTarget " + str.tostring(s.TP, format.mintick))
+                        if sl
+                            closeOrder(s, k, "SL", s.SL)
+                        else if sendDir(d)
+                            // the target counts from the next candle on: the order inside the entry candle is unknown
+                            strategy.exit("x" + oid(s, k), oid(s, k), stop = s.SL, limit = s.TP)
+                maybeClosed(s)
+        s.busy := s.phase == ORD or s.phase == FILL
+
+    // ---- ICT Concepts [LuxAlgo]: displacement candle (body > average body, wicks < 36 % of it), FVG
+    float sumB = 0.0
+    if n >= iLen
+        for j = 1 to iLen
+            sumB += math.abs(close[j] - open[j])
+    float b1  = math.abs(close[1] - open[1])
+    bool  big = n >= iLen and b1 > sumB / iLen and high[1] - math.max(close[1], open[1]) < b1 * 0.36 and math.min(close[1], open[1]) - low[1] < b1 * 0.36
+    if big and close[1] > open[1] and low > high[2]
+        fuTop := low
+        fuBot := high[2]
+        fuL   := n - 2
+        fuN   := n
+        fuY   := low[1]
+    if big and close[1] < open[1] and high < low[2]
+        fdTop := low[2]
+        fdBot := high
+        fdL   := n - 2
+        fdN   := n
+        fdY   := low[1]
+
+    // ---- existing setups, oldest first
+    for s in S
+        if s.phase == WAIT or s.phase == ZONE or s.phase == BRK
+            float fl = s.zd > 0 ? low : -high
+            if s.phase != WAIT or fl <= s.T
+                beforeBreakout(s, s.zd * open, s.zd > 0 ? high : -low, fl, s.zd * close)
+        else if s.phase != DONE
+            afterConfirmation(s)
+    if S.size() > 0
+        for i = S.size() - 1 to 0
+            if S.get(i).phase == DONE
+                S.remove(i)
+
+    // ---- new BPRs: the newest bullish and the newest bearish FVG overlap
+    if not na(fuTop) and not na(fdTop)
+        int left = math.min(fuL, fdL)
+        for up = 0 to 1
+            float bot = up == 0 ? fuBot : fdBot
+            float top = up == 0 ? fdTop : fuTop
+            bool  ov  = up == 0 ? (fuBot < fdTop and fdBot < fuBot) : (fdBot < fuTop and fuBot < fdBot)
+            int   lst = up == 0 ? buL : bdL
+            if ov and (na(lst) or lst != left)
+                if up == 0
+                    buL := left
+                else
+                    bdL := left
+                int  pos  = close > bot ? 1 : -1
+                bool dead = pos == 1 ? low < bot : high > top
+                if iBox != "As LuxAlgo draws it"
+                    bot := math.max(fuBot, fdBot)
+                    top := math.min(fuTop, fdTop)
+                for kind = 0 to 1
+                    int id = nextId
+                    nextId += 1
+                    bool wanted = iSetup == "Both" or (iSetup == "Reversal") == (kind == 1)
+                    if not dead and top > bot and wanted
+                        bool room = S.size() < TRACKED
+                        if not room
+                            // the setup idle for the longest time makes room
+                            int best = -1
+                            int age  = 0
+                            for [i, x] in S
+                                if x.created < n and (x.phase == WAIT or (x.phase == ZONE and not x.inVisit))
+                                    int a = math.max(x.created, x.visitBar, x.rejBar)
+                                    if best < 0 or a < age
+                                        best := i
+                                        age  := a
+                            if best >= 0
+                                S.remove(best)
+                                room := true
+                        if room
+                            Setup s = Setup.new(id = id, rev = kind == 1, zd = pos, B = pos > 0 ? bot : -top, T = pos > 0 ? top : -bot, created = n, xF1 = bar_index - (n - math.min(fuL, fdL)) + 1, xF2 = bar_index - (n - math.max(fuL, fdL)) + 1, yF1 = fuL < fdL ? fuY : fdY, yF2 = fuL < fdL ? fdY : fuY)
+                            s.dir := pos
+                            s.st := array.new<int>(NLEV, O_NONE)
+                            s.P  := array.new<float>(NLEV, 0.0)
+                            s.fb := array.new<int>(NLEV, -1)
+                            s.ft := array.new<int>(NLEV, 0)
+                            s.ln := array.new<line>()
+                            s.lb := array.new<label>()
+                            S.push(s)
+
+    // ---- orders of the ready setups, oldest first; one trade per leg
+    int free = iMax
+    for s in S
+        if s.busy
+            free -= 1
+    if entryOk and time <= iEnd
+        for s in S
+            if s.phase == LEG and s.ready
+                int  d   = s.dir
+                bool own = s.moved == n
+                bool dup = false
+                int  planned = 0
+                for x in S
+                    if x.id != s.id
+                        if x.phase == ORD or x.phase == FILL
+                            for k = 0 to NLEV - 1
+                                if x.st.get(k) == O_PEND or x.st.get(k) == O_OPEN
+                                    planned += 1
+                        if x.dir == d and math.abs(x.O - s.O) < syminfo.mintick / 2 and (x.phase == ORD or x.phase == FILL or (x.phase == LEG and ((x.ready and x.moved == n) or x.busy)))
+                            dup := true
+                float L = d * (s.X - s.O)
+                if dup
+                    finish(s, "another setup trades the same leg")
+                else if (own or free > 0) and math.max(Q.lost, 0) + (planned + nLev) * share <= iDay + 0.000001
+                    if L <= 0
+                        finish(s, "no leg")
+                    else
+                        float stop = s.X - d * iStopF / 100 * L - d * iBuf * syminfo.mintick
+                        int placed = 0
+                        for k = 0 to NLEV - 1
+                            float f = fibOf(k)
+                            float p = s.X - d * f / 100 * L
+                            if f > 0 and d * (close - p) > EPS and cost / math.abs(p - stop) <= 0.30
+                                placed += 1
+                                s.st.set(k, O_PEND)
+                                s.P.set(k, rt(p))
+                        if placed == 0
+                            if n != s.conf and n != s.xBar
+                                finish(s, "price already passed every entry")
+                        else
+                            s.SL := rt(stop)
+                            s.TP := rt(s.X - d * iTgtF / 100 * L)
+                            s.phase := ORD
+                            drawFib(s)
+                            if not own
+                                free -= 1
+                            if sendDir(d)
+                                for k = 0 to NLEV - 1
+                                    if s.st.get(k) == O_PEND
+                                        float p = s.P.get(k)
+                                        float qty = math.max(1.0, math.floor(strategy.equity * share / 100 / (math.abs(p - s.SL) * strategy.convert_to_account(syminfo.pointvalue))))
+                                        strategy.entry(oid(s, k), d > 0 ? strategy.long : strategy.short, qty = qty, limit = p)
+                                        strategy.exit("x" + oid(s, k), oid(s, k), stop = s.SL)
+
+    // ---- the tester closes at the next open what the time rules close there; live drawings grow with the chart
+    for s in S
+        if s.phase == ORD or s.phase == FILL
+            for k = 0 to NLEV - 1
+                if s.st.get(k) == O_OPEN and due(s.ft.get(k), time_close)
+                    strategy.close(oid(s, k))
+            if iDraw
+                for x in s.ln
+                    x.set_x2(bar_index + 1)
+                for x in s.lb
+                    x.set_x(bar_index + 1)
+                if not na(s.bxR)
+                    s.bxR.set_right(bar_index + 1)
+                    s.bxG.set_right(bar_index + 1)
+
+var table tb = table.new(position.bottom_right, 1, 1, bgcolor = color.new(color.black, 15))
+if barstate.islast or barstate.islastconfirmedhistory
+    string txt = not oanda ? "NO TRADES: this is not an OANDA chart. Open OANDA:" + syminfo.ticker : "BPR v11 on OANDA, LuxAlgo BPR\nSetups traded " + str.tostring(Q.setups) + ", entries " + str.tostring(Q.entries) + "\nTP " + str.tostring(Q.tp) + "   SL " + str.tostring(Q.sl) + (Q.tm > 0 ? "   time " + str.tostring(Q.tm) : "") + "\nResult " + str.tostring(Q.r, "+0.0;-0.0") + "R after estimated costs" + (time > iEnd ? "\nNo new orders after " + str.format_time(iEnd, "yyyy-MM-dd", "UTC") + " (see Settings)" : "")
+    table.cell(tb, 0, 0, txt, text_color = oanda ? color.white : color.orange, text_size = size.small, text_halign = text.align_left)
