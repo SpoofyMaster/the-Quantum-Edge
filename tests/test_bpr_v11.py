@@ -162,3 +162,40 @@ def test_a_box_the_indicator_no_longer_draws_ends_its_setups():
     assert not [e for e in gone if e[1] in confirmed]           # only setups that are not confirmed yet
     cut = go(bars[:3000], visible=2)[1].events                  # causal: later bars change nothing earlier
     assert cut == [e for e in det.events if e[0] < 3000]
+
+
+def retests(bars, **kw):
+    """Every candle that opens a T1 or T2, as (red in the frame "tapped from above", setup, bar)."""
+    det = go(bars, **kw)[1]
+    zd = {e[1]: e[3] for e in det.events if e[2] == "ARMED"}
+    return [(zd[e[1]] * (bars[e[0]][3] - bars[e[0]][0]) < 0, e[1], e[0]) for e in det.events if e[2] == "TOUCH"]
+
+
+def test_colour_rule_only_counts_retests_that_close_towards_the_box():
+    """Owner, 2026-12-27: T1 / T2 are red on a box tested from above, green on one tested from below."""
+    bars = walk(6000, 21)
+    assert not all(x[0] for x in retests(bars))                 # without the rule there are wrong candles
+    got = retests(bars, colour=True)
+    assert len(got) > 50 and all(x[0] for x in got)
+
+
+def test_colour_rule_waits_for_the_next_candle_and_is_causal():
+    bars = walk(6000, 21)
+    first = {}
+    for ok, sid, n in retests(bars):
+        first.setdefault(sid, (ok, n))
+    later = {}
+    for _, sid, n in retests(bars, colour=True):
+        later.setdefault(sid, n)
+    assert any(not ok and later.get(sid, -1) > n for sid, (ok, n) in first.items())     # a later candle became T1
+    assert all(later[sid] == n for sid, (ok, n) in first.items() if ok)                 # a right first tap stays T1
+    full, cut = go(bars, colour=True)[1].events, go(bars[:3000], colour=True)[1].events
+    assert cut == [e for e in full if e[0] < 3000]
+
+
+def test_colour_rule_keeps_the_body_rule():
+    """A green candle that opens below the box still ends the reversal."""
+    det = Detector(.01, 2, 0, colour=True)
+    for n, b in enumerate(bk.prefix() + [bk.bar(97.8, 99.5, 97.7, 99.0)]):
+        det.bar(n, *b)
+    assert [e[5] for e in det.events if e[0] == 14 and e[2] == "DONE"] == ["BROKEN", "BROKEN"]

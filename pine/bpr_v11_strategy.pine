@@ -10,12 +10,12 @@
 // use closed candles only; nothing before the start date is used.
 //
 // Box tapped from above (from below everything is mirrored):
-//   T1 / T2       candles that touch the box; their bodies must not close below it
+//   T1 / T2       red candles that touch the box (green from below); their bodies must not close below it
 //   Reversal      at least 2 green candles C1, C2, then 2 closes below the deepest T1 / T2 wick -> SELL
 //   Continuation  a rejection, then 2 closes above the last touch candle's high, with an FVG of the move -> BUY
 //   Orders        limits on the Fibonacci of the leg, moved at every new extreme; stop 100 % + 10 ticks; target 0 %
 //@version=6
-strategy("BPR v11 Strategy (LuxAlgo BPR, OANDA)", "BPR v11 (version 6)", overlay = true, pyramiding = 100, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+strategy("BPR v11 Strategy (LuxAlgo BPR, OANDA)", "BPR v11 (version 7)", overlay = true, pyramiding = 100, initial_capital = 100000, currency = currency.USD, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.percent, commission_value = 0.008, close_entries_rule = "ANY", margin_long = 1, margin_short = 1, process_orders_on_close = false, calc_on_every_tick = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
 
 //-----------------------------------------------------------------------------{
 // ICT Concepts [LuxAlgo]: settings of the BPR (same names and order as in the indicator)
@@ -48,6 +48,7 @@ string G2 = "Orders"
 string G3 = "Chart"
 string iSetup  = input.string("Both", "Setups", options = ["Both", "Reversal", "Continuation"], group = G1)
 bool   iBody   = input.bool(true, "Reversal: T1 / T2 / C1 / C2 bodies must stay in the box", group = G1)
+bool   iColour = input.bool(true, "T1 / T2: red candle from above, green candle from below", group = G1, tooltip = "A touch by a candle of the other colour is not a retest: it is ignored and the setup waits for the next one.")
 int    iGreen  = input.int(2, "Reversal: rejection candles (C1, C2)", minval = 0, group = G1)
 bool   iFvg    = input.bool(true, "Continuation: an FVG of the move is needed", group = G1)
 int    iTouch  = input.int(2, "Touches allowed (T1, T2)", minval = 1, group = G1)
@@ -55,8 +56,8 @@ int    iCloses = input.int(2, "Closes beyond the level", minval = 1, group = G1)
 int    iAtBox  = input.int(240, "Candles at the box, maximum", minval = 1, group = G1)
 int    iAfter  = input.int(60, "Candles for the orders after the confirmation", minval = 1, group = G1)
 float  iF1     = input.float(50.0, "Entry 1 % (0 = off)", minval = 0, group = G2)
-float  iF2     = input.float(61.8, "Entry 2 % (0 = off)", minval = 0, group = G2)
-float  iF3     = input.float(71.0, "Entry 3 % (0 = off)", minval = 0, group = G2)
+float  iF2     = input.float(0.0, "Entry 2 % (0 = off; 61.8 in the written rules)", minval = 0, group = G2)
+float  iF3     = input.float(0.0, "Entry 3 % (0 = off; 71 in the written rules)", minval = 0, group = G2)
 float  iF4     = input.float(0.0, "Entry 4 % (0 = off; 79 as on your silver chart)", minval = 0, group = G2)
 float  iStopF  = input.float(100.0, "Stop %", group = G2)
 int    iBuf    = input.int(10, "Stop buffer, ticks", minval = 0, group = G2)
@@ -446,7 +447,14 @@ beforeBreakout(Setup s, float o, float h, float l, float c) =>
             s.green := 0
         if s.rev and touching and s.inVisit and c > s.T
             touching := false
-        if touching
+        if iColour and touching and c >= o and not s.inVisit and not early and (s.touches < iTouch or not s.rev)
+            // not a retest: wait for a candle of the right colour
+            touching := false
+            if s.rev and iBody and out
+                finish(s, "a candle's body left the box")
+        if s.phase == DONE
+            go := false
+        else if touching
             touch(s, h, l, early, out)
         else
             if s.phase == ZONE
@@ -906,5 +914,5 @@ if on and barstate.isconfirmed
 
 var table tb = table.new(position.bottom_right, 1, 1, bgcolor = color.new(color.black, 15))
 if barstate.islast or barstate.islastconfirmedhistory
-    string txt = not oanda ? "NO TRADES: this is not an OANDA chart. Open OANDA:" + syminfo.ticker : "Version 6, OANDA, BPR drawn by ICT Concepts [LuxAlgo]\nSetups traded " + str.tostring(Q.setups) + ", entries " + str.tostring(Q.entries) + "\nTP " + str.tostring(Q.tp) + "   SL " + str.tostring(Q.sl) + (Q.tm > 0 ? "   time " + str.tostring(Q.tm) : "") + "\nResult " + str.tostring(Q.r, "+0.0;-0.0") + "R after estimated costs" + (time > iEnd ? "\nNo new orders after " + str.format_time(iEnd, "yyyy-MM-dd", "UTC") + " (see Settings)" : "")
+    string txt = not oanda ? "NO TRADES: this is not an OANDA chart. Open OANDA:" + syminfo.ticker : "Version 7, OANDA, BPR drawn by ICT Concepts [LuxAlgo]\nSetups traded " + str.tostring(Q.setups) + ", entries " + str.tostring(Q.entries) + "\nTP " + str.tostring(Q.tp) + "   SL " + str.tostring(Q.sl) + (Q.tm > 0 ? "   time " + str.tostring(Q.tm) : "") + "\nResult " + str.tostring(Q.r, "+0.0;-0.0") + "R after estimated costs" + (time > iEnd ? "\nNo new orders after " + str.format_time(iEnd, "yyyy-MM-dd", "UTC") + " (see Settings)" : "")
     table.cell(tb, 0, 0, txt, text_color = oanda ? color.white : color.orange, text_size = size.small, text_halign = text.align_left)

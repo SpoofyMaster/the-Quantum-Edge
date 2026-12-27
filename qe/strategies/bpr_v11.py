@@ -82,12 +82,13 @@ def rounded(x, tick, digits):
 
 class Detector:
     def __init__(self, tick, digits, cost, max_cost_r=MAX_COST_R, fibs=FIBS, stop_fib=100.0, target_fib=0.0,
-                 box="luxalgo", visible=None):
+                 box="luxalgo", visible=None, colour=False):
         self.tick, self.digits, self.cost, self.max_cost_r = tick, digits, cost, max_cost_r
         self.fibs, self.stop_fib, self.target_fib = fibs, stop_fib, target_fib
         self.box = box                          # "luxalgo", or for boxes larger than the overlap: "overlap", "skip"
         self.engine = LuxBprEngine(BprParams(mode="Historical", length=5, vis_boxes=visible or 2))
         self.visible = visible                  # "# Visible FVG's": a BPR the indicator no longer draws is dropped; None = kept
+        self.colour = colour                    # T1 / T2 must close towards the box: red from above, green from below
         self.setups, self.events, self.placed, self.cancelled = [], [], [], []
         self.next_id, self.fvg = 1, {1: -1, -1: -1}
 
@@ -246,6 +247,10 @@ class Detector:
             s.green = 0
         if rev and touching and s.in_visit and c > s.T:
             touching = False                                    # a close above the box is the rejection
+        if self.colour and touching and c >= o and not s.in_visit and not early and (s.touches < MAX_TOUCHES or not rev):
+            if rev and body_out:
+                return self.done(s, n, "BROKEN")
+            touching = False                                    # not a retest: wait for a candle of the right colour
         if touching:
             return self.touch(s, n, h, l, rev, early, body_out)
         if s.phase == "ZONE":
@@ -383,7 +388,7 @@ def backtest(t, o, h, l, c, tick, digits, cost, clock=True, trade_from=0, daily=
 
     trade_from (timestamp): earlier fills are left out of the result. Stop first when one bar holds stop and target; the
     target counts only after the fill bar. net_r is per entry, after cost; one entry risks an equal part of RISK_PCT of equity.
-    levels: fibs, stop_fib, target_fib and box of the Detector; the defaults are the written v11 rules.
+    levels: fibs, stop_fib, target_fib, box, visible and colour of the Detector; the defaults are the written v11 rules.
     """
     det = Detector(tick, digits, cost, max_cost_r, **levels)
     pending, open_, trades = {}, {}, []
